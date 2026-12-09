@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Checkout | JewelWise</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <header class="navbar">
+
+        <a href="index.html" class="logo">
+            Jewel<span>Wise</span>
+        </a>
+
+        <nav aria-label="Primary Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+        </nav>
+
+        <div class="nav-actions">
+            <button type="button" class="header-search-toggle" data-search-toggle aria-label="Open product search" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                <span>Search</span>
+            </button>
+            <form class="header-search-form" data-header-search-form action="shop.html" hidden>
+                <input type="search" name="q" placeholder="Search jewellery..." aria-label="Search jewellery products">
+                <button type="submit">Go</button>
+            </form>
+            <a href="cart.html" class="cart-button">
+                Cart <span id="cartCount">0</span>
+            </a>
+        </div>
+
+    </header>
+
+    <main>
+
+        <div class="page-back-bar">
+            <button type="button" class="back-button" data-action="go-back">
+                <span aria-hidden="true">&larr;</span> Back
+            </button>
+        </div>
+
+        <!-- Checkout Heading -->
+        <section class="recommend-section">
+
+            <p class="eyebrow">ALMOST YOURS</p>
+
+            <h1>Secure Checkout</h1>
+
+            <p>
+                Enter your delivery details, choose a simulated payment method, and confirm your JewelWise demonstration order.
+            </p>
+
+        </section>
+
+        <!-- Checkout Content -->
+        <section class="about checkout-page-section">
+
+            <div id="checkoutStatusBanner" class="jw-status-banner" role="status" aria-live="polite" hidden></div>
+
+            <!-- Stage 1: Delivery & Order Creation Form -->
+            <div id="checkoutFormWrapper" class="checkout-layout">
+
+                <div class="checkout-form-column">
+                    <h2>Delivery Information</h2>
+
+                    <form id="checkoutForm" novalidate>
+
+                        <div class="checkout-field-group">
+                            <label for="customerName">Full Name <span class="required-mark" aria-hidden="true">*</span></label>
+                            <input
+                                type="text"
+                                id="customerName"
+                                name="customerName"
+                                minlength="2"
+                                maxlength="120"
+                                placeholder="Enter your full name"
+                                autocomplete="name"
+                                required>
+                        </div>
+
+                        <div class="checkout-field-row">
+                            <div class="checkout-field-group">
+                                <label for="mobile">Mobile Number <span class="required-mark" aria-hidden="true">*</span></label>
+                                <input
+                                    type="tel"
+                                    id="mobile"
+                                    name="mobile"
+                                    placeholder="10-digit mobile number"
+                                    pattern="[0-9]{10}"
+                                    inputmode="numeric"
+                                    maxlength="10"
+                                    autocomplete="tel"
+                                    required>
+                                <span class="checkout-field-hint">10 digits, e.g. 9876543210</span>
+                            </div>
+
+                            <div class="checkout-field-group">
+                                <label for="email">Email Address <span class="required-mark" aria-hidden="true">*</span></label>
+                                <input
+                                    type="email"
+                                    id="email"
+                                    name="email"
+                                    maxlength="160"
+                                    placeholder="Enter your email"
+                                    autocomplete="email"
+                                    required>
+                            </div>
+                        </div>
+
+                        <div class="checkout-field-group">
+                            <label for="address">House / Building / Street Address <span class="required-mark" aria-hidden="true">*</span></label>
+                            <textarea
+                                id="address"
+                                name="address"
+                                minlength="5"
+                                maxlength="500"
+                                placeholder="House number, street, area and landmark"
+                                rows="3"
+                                autocomplete="street-address"
+                                required></textarea>
+                        </div>
+
+                        <div class="checkout-field-row checkout-field-row-three">
+                            <div class="checkout-field-group">
+                                <label for="city">City <span class="required-mark" aria-hidden="true">*</span></label>
+                                <input
+                                    type="text"
+                                    id="city"
+                                    name="city"
+                                    minlength="2"
+                                    maxlength="80"
+                                    placeholder="Enter your city"
+                                    autocomplete="address-level2"
+                                    required>
+                            </div>
+
+                            <div class="checkout-field-group">
+                                <label for="state">State <span class="required-mark" aria-hidden="true">*</span></label>
+                                <input
+                                    type="text"
+                                    id="state"
+                                    name="state"
+                                    minlength="2"
+                                    maxlength="80"
+                                    placeholder="Enter your state"
+                                    autocomplete="address-level1"
+                                    required>
+                            </div>
+
+                            <div class="checkout-field-group">
+                                <label for="pincode">PIN Code <span class="required-mark" aria-hidden="true">*</span></label>
+                                <input
+                                    type="text"
+                                    id="pincode"
+                                    name="pincode"
+                                    placeholder="6-digit PIN"
+                                    pattern="[0-9]{6}"
+                                    inputmode="numeric"
+                                    maxlength="6"
+                                    autocomplete="postal-code"
+                                    required>
+                                <span class="checkout-field-hint">6 digits</span>
+                            </div>
+                        </div>
+
+                        <!-- Payment Method Selection -->
+                        <h2>Payment Method (Simulated Demo)</h2>
+
+                        <p class="checkout-demo-note">
+                            Academic demonstration checkout: no real card numbers, CVVs, UPI PINs, or bank credentials are collected or stored.
+                        </p>
+
+                        <fieldset class="payment-method-fieldset">
+                            <legend class="sr-only">Choose a simulated payment method</legend>
+                            <div class="payment-method-grid">
+                                <label class="payment-option-card">
+                                    <input type="radio" name="paymentMethod" value="SIMULATED_UPI" checked>
+                                    <span class="payment-option-content">
+                                        <strong>UPI</strong>
+                                        <span>Simulated UPI ID / QR confirmation</span>
+                                    </span>
+                                </label>
+
+                                <label class="payment-option-card">
+                                    <input type="radio" name="paymentMethod" value="SIMULATED_CARD">
+                                    <span class="payment-option-content">
+                                        <strong>Debit / Credit Card</strong>
+                                        <span>Simulated card gateway approval</span>
+                                    </span>
+                                </label>
+
+                                <label class="payment-option-card">
+                                    <input type="radio" name="paymentMethod" value="SIMULATED_NETBANKING">
+                                    <span class="payment-option-content">
+                                        <strong>Net Banking</strong>
+                                        <span>Simulated bank portal confirmation</span>
+                                    </span>
+                                </label>
+
+                                <label class="payment-option-card">
+                                    <input type="radio" name="paymentMethod" value="SIMULATED_COD">
+                                    <span class="payment-option-content">
+                                        <strong>Cash on Delivery</strong>
+                                        <span>Simulated pay-on-delivery confirmation</span>
+                                    </span>
+                                </label>
+                            </div>
+                        </fieldset>
+
+                        <div id="checkoutFormError" class="form-error-banner" role="alert" hidden></div>
+
+                        <button type="submit" id="checkoutSubmitBtn" class="primary-button" disabled>
+                            Continue to Payment
+                        </button>
+
+                    </form>
+                </div>
+
+                <!-- Authoritative Backend Order Summary -->
+                <aside class="checkout-summary-column" aria-label="Order Summary">
+                    <div class="checkout-summary-card">
+                        <h2>Order Summary</h2>
+
+                        <p id="checkoutFreeDeliveryNotice" class="free-delivery-notice">
+                            Free delivery on orders of ₹2,000 or more (standard fee: ₹99).
+                        </p>
+
+                        <div id="checkoutSummary">
+                            <div class="jw-loading-card">
+                                <p>Loading your cart summary...</p>
+                            </div>
+                        </div>
+
+                        <div class="summary-rows checkout-totals-box">
+                            <div class="summary-row">
+                                <span>Subtotal</span>
+                                <span id="checkoutSubtotal">&mdash;</span>
+                            </div>
+                            <div class="summary-row">
+                                <span>Delivery Fee</span>
+                                <span id="checkoutDeliveryFee">&mdash;</span>
+                            </div>
+                            <div class="summary-row summary-row-total">
+                                <strong>Total Amount</strong>
+                                <strong id="checkoutTotal">&mdash;</strong>
+                            </div>
+                        </div>
+
+                        <p class="checkout-server-note">
+                            Totals and delivery charges are calculated on the JewelWise server from current database prices.
+                        </p>
+
+                        <a href="cart.html" class="secondary-button checkout-back-cart-btn">
+                            Edit Cart
+                        </a>
+                    </div>
+                </aside>
+
+            </div>
+
+            <!-- Stage 2: Simulated Payment Step -->
+            <section id="simulatedPaymentSection" class="sim-payment-section" aria-label="Simulated Payment Confirmation" hidden>
+                <div class="sim-payment-card">
+
+                    <div class="sim-payment-header">
+                        <p class="eyebrow">SIMULATED PAYMENT GATEWAY</p>
+                        <h2>Complete Your Demonstration Payment</h2>
+                        <p class="checkout-demo-note">
+                            Order created with server-verified pricing. Choose an outcome below to test the backend payment workflow—no real transaction occurs.
+                        </p>
+                    </div>
+
+                    <div class="sim-order-meta">
+                        <div>
+                            <span>Order ID</span>
+                            <strong id="simOrderId">—</strong>
+                        </div>
+                        <div>
+                            <span>Order Status</span>
+                            <strong id="simOrderStatus">PENDING_PAYMENT</strong>
+                        </div>
+                        <div>
+                            <span>Selected Method</span>
+                            <strong id="simPayMethodLabel">UPI (Simulated)</strong>
+                        </div>
+                        <div>
+                            <span>Amount Payable</span>
+                            <strong id="simPayTotal">₹0</strong>
+                        </div>
+                    </div>
+
+                    <div class="sim-method-switcher" role="group" aria-label="Switch simulated payment method">
+                        <span>Switch method:</span>
+                        <button type="button" class="filter-pill" data-sim-method="SIMULATED_UPI">UPI</button>
+                        <button type="button" class="filter-pill" data-sim-method="SIMULATED_CARD">Card</button>
+                        <button type="button" class="filter-pill" data-sim-method="SIMULATED_NETBANKING">Net Banking</button>
+                        <button type="button" class="filter-pill" data-sim-method="SIMULATED_COD">Cash on Delivery</button>
+                    </div>
+
+                    <div id="simPayMethodBody" class="sim-method-preview"></div>
+
+                    <div id="simPayOutcomeBanner" class="jw-status-banner" role="alert" aria-live="polite" hidden></div>
+
+                    <div class="sim-outcome-actions">
+                        <button type="button" id="simPaySuccessBtn" class="primary-button">
+                            Confirm Payment (Success)
+                        </button>
+                        <button type="button" id="simPayFailBtn" class="secondary-button sim-fail-btn">
+                            Simulate Failure
+                        </button>
+                        <button type="button" id="simPayCancelBtn" class="secondary-button">
+                            Cancel Payment
+                        </button>
+                    </div>
+
+                    <div id="simPostCancelActions" class="sim-post-actions" hidden>
+                        <button type="button" id="simRetryBtn" class="primary-button">
+                            Retry Payment for This Order
+                        </button>
+                        <button type="button" id="simBackToCheckoutBtn" class="secondary-button">
+                            Edit Delivery Details
+                        </button>
+                        <a href="cart.html" class="secondary-button">
+                            Return to Cart
+                        </a>
+                    </div>
+
+                </div>
+            </section>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+
+        <h2>Jewel<span>Wise</span></h2>
+
+        <p>Find your style. Choose wisely.</p>
+
+        <nav class="footer-links" aria-label="Footer Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+            <a href="cart.html">Cart</a>
+        </nav>
+
+        <p>&copy; 2026 JewelWise. All rights reserved.</p>
+
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="catalogue-api.js"></script>
+    <script src="script.js"></script>
+
+</body>
+</html>

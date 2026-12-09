@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Cart | JewelWise</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <header class="navbar">
+
+        <a href="index.html" class="logo">
+            Jewel<span>Wise</span>
+        </a>
+
+        <nav aria-label="Primary Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+        </nav>
+
+        <div class="nav-actions">
+            <button type="button" class="header-search-toggle" data-search-toggle aria-label="Open product search" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                <span>Search</span>
+            </button>
+            <form class="header-search-form" data-header-search-form action="shop.html" hidden>
+                <input type="search" name="q" placeholder="Search jewellery..." aria-label="Search jewellery products">
+                <button type="submit">Go</button>
+            </form>
+            <a href="cart.html" class="cart-button" aria-current="page">
+                Cart <span id="cartCount">0</span>
+            </a>
+        </div>
+
+    </header>
+
+    <main>
+
+        <div class="page-back-bar">
+            <button type="button" class="back-button" data-action="go-back">
+                <span aria-hidden="true">&larr;</span> Back
+            </button>
+        </div>
+
+        <!-- Cart Heading -->
+        <section class="recommend-section">
+
+            <p class="eyebrow">YOUR SELECTED PIECES</p>
+
+            <h1>My Shopping Cart</h1>
+
+            <p>
+                Review your favourite jewellery, adjust quantities, and check delivery eligibility before placing your order.
+            </p>
+
+        </section>
+
+        <!-- Cart Content -->
+        <section class="about cart-page-section">
+
+            <div id="cartFeedbackBanner" class="jw-status-banner" role="status" aria-live="polite" hidden></div>
+
+            <div id="cartUnavailableSection" class="cart-unavailable-banner" role="alert" hidden></div>
+
+            <div class="cart-layout">
+
+                <!-- Cart Items Container -->
+                <div id="cartItems" class="cart-items-list">
+                    <div class="jw-loading-card">
+                        <p>Loading your cart from JewelWise...</p>
+                    </div>
+                </div>
+
+                <!-- Cart Order Summary -->
+                <aside id="cartSummary" class="cart-summary-card" aria-label="Order Summary">
+
+                    <h2>Order Summary</h2>
+
+                    <p id="freeDeliveryNotice" class="free-delivery-notice">
+                        Free delivery on orders of ₹2,000 or more (standard fee: ₹99).
+                    </p>
+
+                    <div class="summary-rows">
+                        <div class="summary-row">
+                            <span>Items</span>
+                            <span id="cartSummaryItemCount">0</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Subtotal</span>
+                            <span id="cartSubtotal">₹0</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Free Delivery Threshold</span>
+                            <span id="freeDeliveryThreshold">₹2,000</span>
+                        </div>
+                        <div class="summary-row">
+                            <span>Delivery</span>
+                            <span id="deliveryCharge">&mdash;</span>
+                        </div>
+                        <div class="summary-row summary-row-total">
+                            <strong>Total</strong>
+                            <strong id="cartTotal">₹0</strong>
+                        </div>
+                    </div>
+
+                    <div class="cart-summary-actions">
+                        <a href="checkout.html" id="proceedCheckoutBtn" class="primary-button is-disabled" aria-disabled="true" hidden>
+                            Proceed to Checkout
+                        </a>
+                        <a href="shop.html" id="continueShoppingBtn" class="secondary-button">
+                            Continue Shopping
+                        </a>
+                        <button type="button" id="clearCartBtn" class="text-danger-btn" hidden>
+                            Clear Cart
+                        </button>
+                    </div>
+
+                </aside>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+
+        <h2>Jewel<span>Wise</span></h2>
+
+        <p>Find your style. Choose wisely.</p>
+
+        <nav class="footer-links" aria-label="Footer Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+            <a href="cart.html">Cart</a>
+        </nav>
+
+        <p>&copy; 2026 JewelWise. All rights reserved.</p>
+
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="catalogue-api.js"></script>
+    <script src="script.js"></script>
+
+</body>
+</html>

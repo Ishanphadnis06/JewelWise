@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Order Confirmation | JewelWise</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <header class="navbar">
+        <a href="index.html" class="logo">
+            Jewel<span>Wise</span>
+        </a>
+
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+        </nav>
+
+        <div class="nav-actions">
+            <button type="button"
+                    class="header-search-toggle"
+                    data-search-toggle
+                    aria-label="Open product search"
+                    aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10.8" cy="10.8" r="6.6"></circle>
+                    <path d="m16 16 4.5 4.5"></path>
+                </svg>
+                <span>Search</span>
+            </button>
+
+            <form class="header-search-form"
+                  data-header-search-form
+                  action="shop.html"
+                  hidden>
+                <input type="search"
+                       name="q"
+                       placeholder="Search jewellery..."
+                       aria-label="Search jewellery products">
+                <button type="submit">Go</button>
+            </form>
+
+            <a href="cart.html" class="cart-button">
+                Cart <span id="cartCount">0</span>
+            </a>
+        </div>
+    </header>
+
+    <main>
+
+        <div class="page-back-bar">
+            <button type="button"
+                    class="back-button"
+                    data-action="go-back">
+                <span aria-hidden="true">&larr;</span> Back
+            </button>
+        </div>
+
+        <!-- Confirmation Hero -->
+        <section class="success-page-section">
+            <div class="success-hero-panel">
+
+                <p class="eyebrow" id="successEyebrow">
+                    THANK YOU FOR SHOPPING WITH US
+                </p>
+
+                <div class="success-check-badge"
+                     id="successStatusIcon"
+                     role="img"
+                     aria-label="Order confirmed"
+                     hidden>
+                    ✓
+                </div>
+
+                <h1 id="successHeroTitle">
+                    Verifying Your Order...
+                </h1>
+
+                <p id="successHeroSubtitle">
+                    Please wait while we verify your order details.
+                </p>
+
+            </div>
+        </section>
+
+        <!-- Order Verification Error -->
+        <section class="success-content-wrap">
+
+            <div class="success-error-card"
+                 id="successErrorCard"
+                 hidden>
+
+                <h2 id="successErrorTitle">
+                    Unable to Verify Order
+                </h2>
+
+                <p id="successErrorMessage">
+                    Your order could not be verified.
+                </p>
+
+                <div class="success-actions-row">
+                    <a href="checkout.html"
+                       class="primary-button"
+                       id="successRetryCheckoutLink"
+                       hidden>
+                        Return to Checkout
+                    </a>
+
+                    <a href="shop.html" class="secondary-button">
+                        Continue Shopping
+                    </a>
+                </div>
+
+            </div>
+
+            <!-- Confirmed Order Details -->
+            <div class="success-details-card"
+                 id="successDetailsCard"
+                 hidden>
+
+                <h2>Order Summary</h2>
+
+                <div class="success-meta-grid">
+
+                    <div class="success-meta-item">
+                        <span>Order ID</span>
+                        <strong id="orderId">Loading...</strong>
+                    </div>
+
+                    <div class="success-meta-item">
+                        <span>Order Status</span>
+                        <strong id="orderStatusDisplay">Checking...</strong>
+                    </div>
+
+                    <div class="success-meta-item">
+                        <span>Payment Status</span>
+                        <strong id="paymentStatus">Checking...</strong>
+                    </div>
+
+                    <div class="success-meta-item">
+                        <span>Payment Method</span>
+                        <strong id="paymentMethodDisplay">-</strong>
+                    </div>
+
+                    <div class="success-meta-item">
+                        <span>Payment Reference</span>
+                        <strong id="paymentReferenceDisplay">-</strong>
+                    </div>
+
+                    <div class="success-meta-item">
+                        <span>Order Date</span>
+                        <strong id="orderDateDisplay">-</strong>
+                    </div>
+
+                </div>
+
+                <div class="success-demo-note"
+                     id="paymentDemoNote"
+                     hidden>
+                </div>
+
+                <div class="success-divider"></div>
+
+                <h3>Items Purchased</h3>
+
+                <div class="success-items-list"
+                     id="confirmedOrderItems">
+                    Your order items will appear here.
+                </div>
+
+                <div class="success-price-summary">
+
+                    <div class="success-price-row">
+                        <span>Subtotal</span>
+                        <strong id="successSubtotal">₹0</strong>
+                    </div>
+
+                    <div class="success-price-row">
+                        <span>Delivery Fee</span>
+                        <strong id="successDeliveryFee">₹0</strong>
+                    </div>
+
+                    <div class="success-price-row success-grand-total">
+                        <span>Total Paid</span>
+                        <strong id="successTotal">₹0</strong>
+                    </div>
+
+                </div>
+
+                <div class="success-divider"></div>
+
+                <h3>Delivery Information</h3>
+
+                <div class="success-delivery-box"
+                     id="deliveryDetails">
+                    Your delivery information will appear here.
+                </div>
+
+                <div class="success-actions-row">
+                    <a href="shop.html" class="primary-button">
+                        Continue Shopping
+                    </a>
+
+                    <a href="index.html" class="secondary-button">
+                        Back to Home
+                    </a>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+        <h2>JewelWise</h2>
+        <p>Find your style. Choose wisely.</p>
+        <p>© 2026 JewelWise. All rights reserved.</p>
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+</html>

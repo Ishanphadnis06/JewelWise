@@ -1,0 +1,71 @@
+﻿product_id,product_name,category,audience,material,finish,price,description,outfit,usage_type,image_url
+RIN-001,Shamsi Diamond Ring,Rings,Women,Gold,Yellow Gold,11740,A delicate gold ring with a small diamond accent and a refined everyday profile.,Ethnic Wear,Traditional/Festive,/assets/products/rings-01.jpg
+RIN-002,Rosebud Ruby Ring,Rings,Women,Gold,Yellow Gold,28425,A ruby-coloured centre stone framed by a warm gold setting.,Ethnic Wear,Traditional/Festive,/assets/products/rings-02.jpg
+RIN-003,Felicity Diamond Ring,Rings,Women,Gold,Yellow Gold,36795,A polished gold ring with a bright diamond arrangement for special occasions.,Party Wear (Western),Partywear,/assets/products/rings-03.jpg
+RIN-004,Classic Hallmark Gold Ring,Rings,Unisex,Gold,Yellow Gold,40361,"A simple 18K-style gold band with a clean, understated finish.",Professional/Work,Daily Wear,/assets/products/rings-04.jpg
+RIN-005,Vanki Silver Zircon Ring,Rings,Women,Silver,925 Silver,1699,A graceful silver ring with a subtle zircon detail inspired by traditional curves.,Ethnic Wear,Traditional/Festive,/assets/products/rings-05.jpg
+RIN-006,Minimal Silver Stone Ring,Rings,Unisex,Silver,925 Silver,1501,A slim silver ring with a small stone accent for easy everyday styling.,Casual (Jeans & Top),Daily Wear,/assets/products/rings-06.jpg
+RIN-007,Love Island Silver Ring,Rings,Women,Silver,925 Silver,1274,A delicate silver ring with a small sparkling zircon detail.,Casual (Jeans & Top),Daily Wear,/assets/products/rings-07.jpg
+RIN-008,Open Leaf Silver Ring,Rings,Women,Silver,925 Silver,1104,An open-ended silver ring with a leaf-inspired shape.,Professional/Work,Daily Wear,/assets/products/rings-08.jpg
+RIN-009,Ancy Platinum Solitaire Ring,Rings,Women,Platinum,Platinum,35593,"A classic platinum solitaire-inspired ring with a clean, elegant setting.",Party Wear (Western),Partywear,/assets/products/rings-09.jpg
+RIN-010,Rose Gold Droplet Ring,Rings,Women,Gold,Rose Gold,29964,A warm rose-gold ring with a soft droplet silhouette.,Party Wear (Western),Partywear,/assets/products/rings-10.jpg
+BAN-001,Classic Gold Comfort Band,Bands,Unisex,Gold,Yellow Gold,8999,"A smooth rounded band designed for simple, comfortable everyday wear.",Professional/Work,Daily Wear,/assets/products/bands-01.jpg
+BAN-002,Slim Gold Stack Band,Bands,Women,Gold,Yellow Gold,6499,A fine gold band that pairs easily with other rings.,Casual (Jeans & Top),Daily Wear,/assets/products/bands-02.jpg
+BAN-003,Rose Gold Minimal Band,Bands,Unisex,Gold,Rose Gold,7499,A minimal rose-gold band with a soft polished finish.,Professional/Work,Daily Wear,/assets/products/bands-03.jpg
+BAN-004,Textured Gold Couple Band,Bands,Unisex,Gold,Yellow Gold,10999,A lightly textured gold band with a timeless profile.,Ethnic Wear,Traditional/Festive,/assets/products/bands-04.jpg
+BAN-005,Classic Silver Band,Bands,Unisex,Silver,925 Silver,1299,"A plain silver band with a neat, low-profile shape.",Casual (Jeans & Top),Daily Wear,/assets/products/bands-05.jpg
+BAN-006,Matte Silver Band,Bands,Men,Silver,Matte Silver,1599,A brushed silver-look band with a contemporary matte surface.,Professional/Work,Daily Wear,/assets/products/bands-06.jpg
+BAN-007,Silver Twist Band,Bands,Women,Silver,925 Silver,1799,A slim twisted silver band with a subtle statement look.,Party Wear (Western),Partywear,/assets/products/bands-07.jpg
+BAN-008,Platinum-look Slim Band,Bands,Unisex,Platinum,Platinum,8999,"A clean platinum band design with a smooth, understated finish.",Professional/Work,Daily Wear,/assets/products/bands-08.jpg
+BAN-009,Platinum Edge Band,Bands,Men,Platinum,Platinum,12999,A slightly wider band with fine edge detailing.,Professional/Work,Daily Wear,/assets/products/bands-09.jpg
+BAN-010,Rose Gold Bead-edge Band,Bands,Women,Gold,Rose Gold,7999,A rose-gold band finished with delicate beaded edges.,Ethnic Wear,Traditional/Festive,/assets/products/bands-10.jpg
+NEC-001,Golden Halo Necklace,Necklaces,Women,Gold,Yellow Gold,2499,A fine gold-tone necklace with a small halo-style centre detail.,Ethnic Wear,Traditional/Festive,/assets/products/necklaces-01.jpg
+NEC-002,Golden Heart Necklace,Necklaces,Women,Gold,Yellow Gold,1899,A simple heart pendant on a delicate chain.,Casual (Jeans & Top),Daily Wear,/assets/products/necklaces-02.jpg
+NEC-003,Golden Leaf Necklace,Necklaces,Women,Gold,Yellow Gold,2199,A nature-inspired leaf motif on a lightweight chain.,Casual (Jeans & Top),Daily Wear,/assets/products/necklaces-03.jpg
+NEC-004,Antique Temple Necklace,Necklaces,Women,Gold,Antique Gold,4999,A traditional temple-inspired necklace with detailed motifs.,Ethnic Wear,Traditional/Festive,/assets/products/necklaces-04.jpg
+NEC-005,Royal Kundan Choker,Necklaces,Women,Gold,Gold-tone Kundan,5999,A close-fitting festive choker with kundan-style stone detailing.,Ethnic Wear,Traditional/Festive,/assets/products/necklaces-05.jpg
+NEC-006,Silver Moon Necklace,Necklaces,Unisex,Silver,925 Silver,1499,A small crescent-moon pendant on a fine silver chain.,Casual (Jeans & Top),Daily Wear,/assets/products/necklaces-06.jpg
+NEC-007,Silver Butterfly Necklace,Necklaces,Women,Silver,925 Silver,1299,A delicate butterfly motif with a bright silver finish.,Casual (Jeans & Top),Daily Wear,/assets/products/necklaces-07.jpg
+NEC-008,Silver Bar Necklace,Necklaces,Unisex,Silver,925 Silver,1199,A minimal horizontal bar pendant for understated styling.,Professional/Work,Daily Wear,/assets/products/necklaces-08.jpg
+NEC-009,Platinum Infinity Necklace,Necklaces,Women,Platinum,Platinum,7999,An infinity-inspired pendant with a refined platinum-look chain.,Professional/Work,Daily Wear,/assets/products/necklaces-09.jpg
+NEC-010,Pearl Statement Choker,Necklaces,Women,Pearl,Freshwater Pearl,3499,A pearl-focused statement choker for dressy occasions.,Party Wear (Western),Partywear,/assets/products/necklaces-10.jpg
+EAR-001,Classic Gold Hoops,Earrings,Women,Gold,Yellow Gold,1799,Medium-sized gold hoops with a clean rounded profile.,Casual (Jeans & Top),Daily Wear,/assets/products/earrings-01.jpg
+EAR-002,Golden Mini Studs,Earrings,Unisex,Gold,Yellow Gold,999,Small gold studs designed for subtle everyday styling.,Professional/Work,Daily Wear,/assets/products/earrings-02.jpg
+EAR-003,Gold Geometric Drops,Earrings,Women,Gold,Yellow Gold,2299,Modern geometric drop earrings with a polished gold finish.,Party Wear (Western),Partywear,/assets/products/earrings-03.jpg
+EAR-004,Royal Gold Jhumkas,Earrings,Women,Gold,Antique Gold,3299,Traditional jhumka-inspired earrings with detailed hanging elements.,Ethnic Wear,Traditional/Festive,/assets/products/earrings-04.jpg
+EAR-005,Golden Crystal Chandeliers,Earrings,Women,Gold,Gold-tone with crystals,3999,Statement chandelier earrings with sparkling crystal accents.,Party Wear (Western),Partywear,/assets/products/earrings-05.jpg
+EAR-006,Silver Mini Hoops,Earrings,Unisex,Silver,925 Silver,899,Lightweight small silver hoops for everyday use.,Casual (Jeans & Top),Daily Wear,/assets/products/earrings-06.jpg
+EAR-007,Silver Star Studs,Earrings,Women,Silver,925 Silver,799,Tiny star-shaped silver studs with a simple polished finish.,Casual (Jeans & Top),Daily Wear,/assets/products/earrings-07.jpg
+EAR-008,Oxidised Silver Jhumkas,Earrings,Women,Silver,Oxidised Silver,1599,Oxidised-look jhumkas with a traditional silhouette.,Ethnic Wear,Traditional/Festive,/assets/products/earrings-08.jpg
+EAR-009,Classic Pearl Studs,Earrings,Women,Pearl,Freshwater Pearl,1499,Simple pearl studs that work with both office and occasion outfits.,Professional/Work,Daily Wear,/assets/products/earrings-09.jpg
+EAR-010,Diamond-look Solitaire Studs,Earrings,Unisex,Diamond/Stones,Clear Crystal,1999,Solitaire-inspired studs with a bright clear stone appearance.,Party Wear (Western),Partywear,/assets/products/earrings-10.jpg
+BRA-001,Slim Gold Chain Bracelet,Bracelets,Women,Gold,Yellow Gold,699,A fine chain bracelet with a delicate gold-tone finish.,Casual (Jeans & Top),Daily Wear,/assets/products/bracelets-01.jpg
+BRA-002,Dainty Silver Cuff,Bracelets,Unisex,Silver,925 Silver,599,A slim open cuff with a clean silver finish.,Professional/Work,Daily Wear,/assets/products/bracelets-02.jpg
+BRA-003,Pearl Bead Bracelet,Bracelets,Women,Pearl,Freshwater Pearl,799,A strand of small pearls for a soft traditional look.,Ethnic Wear,Traditional/Festive,/assets/products/bracelets-03.jpg
+BRA-004,Crystal Tennis Bracelet,Bracelets,Women,Diamond/Stones,Clear Crystal,1299,A line of sparkling crystal accents in a tennis-style setting.,Party Wear (Western),Partywear,/assets/products/bracelets-04.jpg
+BRA-005,Gold Link Bracelet,Bracelets,Unisex,Gold,Yellow Gold,999,A simple linked bracelet with a polished gold-tone finish.,Casual (Jeans & Top),Daily Wear,/assets/products/bracelets-05.jpg
+BRA-006,Emerald Accent Bracelet,Bracelets,Women,Diamond/Stones,Green Stone,1199,A bracelet with green stone accents for festive styling.,Ethnic Wear,Traditional/Festive,/assets/products/bracelets-06.jpg
+BRA-007,Sculptural Gold Cuff,Bracelets,Women,Gold,Yellow Gold,1499,A bold sculptural cuff with a smooth gold-tone surface.,Party Wear (Western),Partywear,/assets/products/bracelets-07.jpg
+BRA-008,Crystal Layered Bracelet,Bracelets,Women,Diamond/Stones,Clear Crystal,1399,A layered bracelet look with small crystal accents.,Party Wear (Western),Partywear,/assets/products/bracelets-08.jpg
+BRA-009,Pearl Cluster Bracelet,Bracelets,Women,Pearl,Freshwater Pearl,1699,"A clustered pearl design with a decorative, occasion-ready look.",Ethnic Wear,Traditional/Festive,/assets/products/bracelets-09.jpg
+BRA-010,Chunky Gold Statement Cuff,Bracelets,Unisex,Gold,Yellow Gold,1899,A wider statement cuff with a bold polished gold-tone finish.,Party Wear (Western),Partywear,/assets/products/bracelets-10.jpg
+CHA-001,Golden Classic Cable Chain,Chains,Unisex,Gold,Yellow Gold,2499,A classic cable-link chain with evenly spaced oval links.,Casual (Jeans & Top),Daily Wear,/assets/products/chains-01.jpg
+CHA-002,Golden Figaro Chain,Chains,Unisex,Gold,Yellow Gold,2999,A Figaro pattern alternating short and longer links.,Casual (Jeans & Top),Daily Wear,/assets/products/chains-02.jpg
+CHA-003,Golden Rope Chain,Chains,Unisex,Gold,Yellow Gold,3499,A twisted rope-style chain with a textured reflective surface.,Party Wear (Western),Partywear,/assets/products/chains-03.jpg
+CHA-004,Golden Box Chain,Chains,Unisex,Gold,Yellow Gold,2799,A neat box-link chain with a clean geometric appearance.,Professional/Work,Daily Wear,/assets/products/chains-04.jpg
+CHA-005,Golden Snake Chain,Chains,Unisex,Gold,Yellow Gold,3299,A smooth flexible chain with closely connected links.,Professional/Work,Daily Wear,/assets/products/chains-05.jpg
+CHA-006,Golden Singapore Chain,Chains,Women,Gold,Yellow Gold,2699,A delicate twisted Singapore-style chain with subtle sparkle.,Casual (Jeans & Top),Daily Wear,/assets/products/chains-06.jpg
+CHA-007,Golden Herringbone Chain,Chains,Unisex,Gold,Yellow Gold,3999,A flat herringbone chain with a sleek flowing profile.,Party Wear (Western),Partywear,/assets/products/chains-07.jpg
+CHA-008,Golden Bead Chain,Chains,Women,Gold,Yellow Gold,2899,A fine chain with small bead-like accents along its length.,Ethnic Wear,Traditional/Festive,/assets/products/chains-08.jpg
+CHA-009,Golden Paperclip Chain,Chains,Unisex,Gold,Yellow Gold,3199,An open elongated-link chain with a contemporary look.,Casual (Jeans & Top),Daily Wear,/assets/products/chains-09.jpg
+CHA-010,Golden Curb Chain,Chains,Men,Gold,Yellow Gold,3699,A classic curb-link chain with a slightly bold profile.,Casual (Jeans & Top),Daily Wear,/assets/products/chains-10.jpg
+PEN-001,Tiny Gold Heart Pendant,Pendants,Women,Gold,Yellow Gold,599,A tiny heart-shaped pendant on a fine chain.,Casual (Jeans & Top),Daily Wear,/assets/products/pendants-01.jpg
+PEN-002,Geometric Silver Pendant,Pendants,Unisex,Silver,925 Silver,499,A simple geometric pendant with a clean silver finish.,Professional/Work,Daily Wear,/assets/products/pendants-02.jpg
+PEN-003,Pearl Drop Pendant,Pendants,Women,Pearl,Freshwater Pearl,799,A single pearl drop suspended from a delicate setting.,Ethnic Wear,Traditional/Festive,/assets/products/pendants-03.jpg
+PEN-004,Solitaire Crystal Pendant,Pendants,Women,Diamond/Stones,Clear Crystal,999,A solitaire-inspired clear stone pendant.,Party Wear (Western),Partywear,/assets/products/pendants-04.jpg
+PEN-005,Gold Initial Pendant,Pendants,Unisex,Gold,Yellow Gold,699,A minimal initial-style pendant with a gold-tone finish.,Casual (Jeans & Top),Daily Wear,/assets/products/pendants-05.jpg
+PEN-006,Emerald Statement Pendant,Pendants,Women,Diamond/Stones,Green Stone,1199,A green-stone centre pendant for traditional outfits.,Ethnic Wear,Traditional/Festive,/assets/products/pendants-06.jpg
+PEN-007,Sculptural Gold Pendant,Pendants,Unisex,Gold,Yellow Gold,1499,An abstract sculptural pendant with a bold polished surface.,Party Wear (Western),Partywear,/assets/products/pendants-07.jpg
+PEN-008,Oversized Pearl Pendant,Pendants,Women,Pearl,Freshwater Pearl,1599,A larger pearl focal piece for statement styling.,Party Wear (Western),Partywear,/assets/products/pendants-08.jpg
+PEN-009,Geometric Stone Pendant,Pendants,Unisex,Diamond/Stones,Multicolour Stone,1699,A geometric pendant with a colourful stone accent.,Party Wear (Western),Partywear,/assets/products/pendants-09.jpg
+PEN-010,Layered Statement Pendant,Pendants,Women,Gold,Yellow Gold,1899,A layered pendant design with a contemporary gold-tone look.,Party Wear (Western),Partywear,/assets/products/pendants-10.jpg

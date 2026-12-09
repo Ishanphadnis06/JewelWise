@@ -1,0 +1,2584 @@
+JEWELWISE PROJECT AUDIT - backend
+
+
+========== FILE: \backend\HELP.md ==========
+
+# Getting Started
+
+### Reference Documentation
+For further reference, please consider the following sections:
+
+* [Official Apache Maven documentation](https://maven.apache.org/guides/index.html)
+* [Spring Boot Maven Plugin Reference Guide](https://docs.spring.io/spring-boot/4.1.2/maven-plugin)
+* [Create an OCI image](https://docs.spring.io/spring-boot/4.1.2/maven-plugin/build-image.html)
+* [Spring Web](https://docs.spring.io/spring-boot/4.1.2/reference/web/servlet.html)
+* [Spring Data JPA](https://docs.spring.io/spring-boot/4.1.2/reference/data/sql.html#data.sql.jpa-and-spring-data)
+* [Validation](https://docs.spring.io/spring-boot/4.1.2/reference/io/validation.html)
+
+### Guides
+The following guides illustrate how to use some features concretely:
+
+* [Building a RESTful Web Service](https://spring.io/guides/gs/rest-service/)
+* [Serving Web Content with Spring MVC](https://spring.io/guides/gs/serving-web-content/)
+* [Building REST services with Spring](https://spring.io/guides/tutorials/rest/)
+* [Accessing Data with JPA](https://spring.io/guides/gs/accessing-data-jpa/)
+* [Accessing data with MySQL](https://spring.io/guides/gs/accessing-data-mysql/)
+* [Validation](https://spring.io/guides/gs/validating-form-input/)
+
+### Maven Parent overrides
+
+Due to Maven's design, elements are inherited from the parent POM to the project POM.
+While most of the inheritance is fine, it also inherits unwanted elements like `<license>` and `<developers>` from the parent.
+To prevent this, the project POM contains empty overrides for these elements.
+If you manually switch to a different parent and actually want the inheritance, you need to remove those overrides.
+
+
+
+
+========== FILE: \backend\pom.xml ==========
+
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+	<parent>
+		<groupId>org.springframework.boot</groupId>
+		<artifactId>spring-boot-starter-parent</artifactId>
+		<version>4.1.2</version>
+		<relativePath/> <!-- lookup parent from repository -->
+	</parent>
+	<groupId>com.jewelwise</groupId>
+	<artifactId>jewelwise-backend</artifactId>
+	<version>0.0.1-SNAPSHOT</version>
+	<name/>
+	<description/>
+	<url/>
+	<licenses>
+		<license/>
+	</licenses>
+	<developers>
+		<developer/>
+	</developers>
+	<scm>
+		<connection/>
+		<developerConnection/>
+		<tag/>
+		<url/>
+	</scm>
+	<properties>
+		<java.version>21</java.version>
+	</properties>
+	<dependencies>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-jdbc</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-validation</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc</artifactId>
+		</dependency>
+
+		<dependency>
+			<groupId>com.h2database</groupId>
+			<artifactId>h2</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>com.mysql</groupId>
+			<artifactId>mysql-connector-j</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-jpa-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-validation-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<groupId>org.springframework.boot</groupId>
+				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+		</plugins>
+	</build>
+
+</project>
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\HelloController.java ==========
+
+package com.jewelwise;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@RestController
+public class HelloController {
+
+    private final JdbcTemplate jdbc;
+
+    public HelloController(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @GetMapping("/api/health")
+    public ResponseEntity<Map<String, Object>> checkHealth() {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("service", "JewelWise Backend");
+        try {
+            Integer productCount = jdbc.queryForObject("SELECT COUNT(*) FROM products WHERE is_available = TRUE", Integer.class);
+            payload.put("status", "UP");
+            payload.put("database", "connected");
+            payload.put("availableProducts", productCount != null ? productCount : 0);
+            return ResponseEntity.ok(payload);
+        } catch (Exception ex) {
+            payload.put("status", "DEGRADED");
+            payload.put("database", "error");
+            payload.put("message", ex.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(payload);
+        }
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\JewelwiseBackendApplication.java ==========
+
+package com.jewelwise;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class JewelwiseBackendApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(JewelwiseBackendApplication.class, args);
+	}
+
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\cart\CartController.java ==========
+
+package com.jewelwise.cart;
+
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/cart")
+public class CartController {
+
+    private final CartRepository cartRepository;
+
+    public CartController(CartRepository cartRepository) {
+        this.cartRepository = cartRepository;
+    }
+
+    @GetMapping
+    public CartResponse getCart(@RequestParam(required = false, defaultValue = "") String token) {
+        return cartRepository.getCart(token.trim());
+    }
+
+    @PostMapping("/items")
+    public CartResponse addItem(@Valid @RequestBody CartItemRequest request) {
+        return cartRepository.addItem(request.cartToken().trim(), request.productId().trim(), request.quantity());
+    }
+
+    @PutMapping("/items/{productId}")
+    public CartResponse updateQuantity(
+            @PathVariable String productId,
+            @Valid @RequestBody UpdateCartQuantityRequest request) {
+        return cartRepository.updateItemQuantity(request.cartToken().trim(), productId.trim(), request.quantity());
+    }
+
+    @DeleteMapping("/items/{productId}")
+    public CartResponse removeItem(
+            @PathVariable String productId,
+            @RequestParam String token) {
+        return cartRepository.removeItem(token.trim(), productId.trim());
+    }
+
+    @DeleteMapping
+    public CartResponse clearCart(@RequestParam String token) {
+        cartRepository.clearCart(token.trim());
+        return cartRepository.getCart(token.trim());
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\cart\CartItemRequest.java ==========
+
+package com.jewelwise.cart;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+
+public record CartItemRequest(
+        @NotBlank(message = "Cart token is required.")
+        String cartToken,
+        @NotBlank(message = "Product ID is required.")
+        String productId,
+        @Min(value = 1, message = "Quantity must be at least 1.")
+        @Max(value = 20, message = "Maximum quantity per item is 20.")
+        int quantity
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\cart\CartItemResponse.java ==========
+
+package com.jewelwise.cart;
+
+import java.math.BigDecimal;
+
+public record CartItemResponse(
+        String productId,
+        String productName,
+        String category,
+        String finish,
+        BigDecimal unitPrice,
+        String currency,
+        int quantity,
+        BigDecimal lineTotal,
+        String imageUrl,
+        boolean available
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\cart\CartRepository.java ==========
+
+package com.jewelwise.cart;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+@Repository
+public class CartRepository {
+
+    public static final BigDecimal FREE_DELIVERY_THRESHOLD = new BigDecimal("2000.00");
+    public static final BigDecimal STANDARD_DELIVERY_FEE = new BigDecimal("99.00");
+    public static final int MAX_ITEM_QUANTITY = 20;
+
+    private final JdbcTemplate jdbc;
+
+    public CartRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public static BigDecimal calculateDeliveryFee(BigDecimal subtotal) {
+        if (subtotal == null || subtotal.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        return subtotal.compareTo(FREE_DELIVERY_THRESHOLD) >= 0
+                ? BigDecimal.ZERO.setScale(2)
+                : STANDARD_DELIVERY_FEE;
+    }
+
+    private void ensureCartExists(String cartToken) {
+        Integer exists = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM carts WHERE cart_token = ?",
+                Integer.class,
+                cartToken
+        );
+        if (exists == null || exists == 0) {
+            jdbc.update("INSERT INTO carts (cart_token) VALUES (?)", cartToken);
+        } else {
+            jdbc.update("UPDATE carts SET updated_at = CURRENT_TIMESTAMP WHERE cart_token = ?", cartToken);
+        }
+    }
+
+    public CartResponse getCart(String cartToken) {
+        if (cartToken == null || cartToken.isBlank()) {
+            return new CartResponse(
+                    "",
+                    List.of(),
+                    List.of(),
+                    0,
+                    BigDecimal.ZERO.setScale(2),
+                    BigDecimal.ZERO.setScale(2),
+                    FREE_DELIVERY_THRESHOLD,
+                    BigDecimal.ZERO.setScale(2),
+                    "INR"
+            );
+        }
+
+        List<CartItemResponse> rows = jdbc.query(
+                """
+                SELECT ci.product_id, p.product_name, c.category_name, p.finish,
+                       p.price, p.currency, ci.quantity, p.image_url, p.is_available
+                FROM cart_items ci
+                JOIN products p ON p.product_id = ci.product_id
+                JOIN categories c ON c.category_id = p.category_id
+                WHERE ci.cart_token = ?
+                ORDER BY ci.added_at ASC, ci.cart_item_id ASC
+                """,
+                (rs, rowNum) -> {
+                    BigDecimal unitPrice = rs.getBigDecimal("price");
+                    int qty = rs.getInt("quantity");
+                    BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(qty));
+                    return new CartItemResponse(
+                            rs.getString("product_id"),
+                            rs.getString("product_name"),
+                            rs.getString("category_name"),
+                            rs.getString("finish"),
+                            unitPrice,
+                            rs.getString("currency"),
+                            qty,
+                            lineTotal,
+                            rs.getString("image_url"),
+                            rs.getBoolean("is_available")
+                    );
+                },
+                cartToken
+        );
+
+        List<CartItemResponse> availableItems = new ArrayList<>();
+        List<CartItemResponse> unavailableItems = new ArrayList<>();
+        BigDecimal subtotal = BigDecimal.ZERO;
+        int totalCount = 0;
+
+        for (CartItemResponse item : rows) {
+            if (item.available()) {
+                availableItems.add(item);
+                subtotal = subtotal.add(item.lineTotal());
+                totalCount += item.quantity();
+            } else {
+                unavailableItems.add(item);
+            }
+        }
+
+        subtotal = subtotal.setScale(2);
+        BigDecimal deliveryFee = calculateDeliveryFee(subtotal);
+        BigDecimal totalAmount = subtotal.add(deliveryFee).setScale(2);
+
+        return new CartResponse(
+                cartToken,
+                availableItems,
+                unavailableItems,
+                totalCount,
+                subtotal,
+                deliveryFee,
+                FREE_DELIVERY_THRESHOLD,
+                totalAmount,
+                "INR"
+        );
+    }
+
+    @Transactional
+    public CartResponse addItem(String cartToken, String productId, int quantity) {
+        if (quantity < 1 || quantity > MAX_ITEM_QUANTITY) {
+            throw new IllegalArgumentException("Quantity must be between 1 and " + MAX_ITEM_QUANTITY + ".");
+        }
+
+        List<Boolean> availability = jdbc.query(
+                "SELECT is_available FROM products WHERE product_id = ?",
+                (rs, rowNum) -> rs.getBoolean("is_available"),
+                productId
+        );
+        if (availability.isEmpty()) {
+            throw new IllegalArgumentException("Product '" + productId + "' was not found in the catalogue.");
+        }
+        if (!Boolean.TRUE.equals(availability.get(0))) {
+            throw new IllegalStateException("Product '" + productId + "' is currently unavailable and cannot be added to the cart.");
+        }
+
+        ensureCartExists(cartToken);
+
+        List<Integer> existingQty = jdbc.query(
+                "SELECT quantity FROM cart_items WHERE cart_token = ? AND product_id = ?",
+                (rs, rowNum) -> rs.getInt("quantity"),
+                cartToken, productId
+        );
+
+        if (existingQty.isEmpty()) {
+            jdbc.update(
+                    "INSERT INTO cart_items (cart_token, product_id, quantity) VALUES (?, ?, ?)",
+                    cartToken, productId, quantity
+            );
+        } else {
+            int updatedQty = Math.min(MAX_ITEM_QUANTITY, existingQty.get(0) + quantity);
+            jdbc.update(
+                    "UPDATE cart_items SET quantity = ? WHERE cart_token = ? AND product_id = ?",
+                    updatedQty, cartToken, productId
+            );
+        }
+
+        return getCart(cartToken);
+    }
+
+    @Transactional
+    public CartResponse updateItemQuantity(String cartToken, String productId, int quantity) {
+        if (quantity < 0 || quantity > MAX_ITEM_QUANTITY) {
+            throw new IllegalArgumentException("Quantity must be between 0 and " + MAX_ITEM_QUANTITY + ".");
+        }
+        if (quantity == 0) {
+            return removeItem(cartToken, productId);
+        }
+
+        List<Boolean> availability = jdbc.query(
+                "SELECT is_available FROM products WHERE product_id = ?",
+                (rs, rowNum) -> rs.getBoolean("is_available"),
+                productId
+        );
+        if (availability.isEmpty()) {
+            throw new IllegalArgumentException("Product '" + productId + "' was not found.");
+        }
+        if (!Boolean.TRUE.equals(availability.get(0))) {
+            throw new IllegalStateException("Product '" + productId + "' is currently unavailable.");
+        }
+
+        ensureCartExists(cartToken);
+
+        int updated = jdbc.update(
+                "UPDATE cart_items SET quantity = ? WHERE cart_token = ? AND product_id = ?",
+                quantity, cartToken, productId
+        );
+        if (updated == 0) {
+            jdbc.update(
+                    "INSERT INTO cart_items (cart_token, product_id, quantity) VALUES (?, ?, ?)",
+                    cartToken, productId, quantity
+            );
+        }
+
+        return getCart(cartToken);
+    }
+
+    @Transactional
+    public CartResponse removeItem(String cartToken, String productId) {
+        if (cartToken != null && !cartToken.isBlank()) {
+            jdbc.update("DELETE FROM cart_items WHERE cart_token = ? AND product_id = ?", cartToken, productId);
+            jdbc.update("UPDATE carts SET updated_at = CURRENT_TIMESTAMP WHERE cart_token = ?", cartToken);
+        }
+        return getCart(cartToken);
+    }
+
+    @Transactional
+    public void clearCart(String cartToken) {
+        if (cartToken != null && !cartToken.isBlank()) {
+            jdbc.update("DELETE FROM cart_items WHERE cart_token = ?", cartToken);
+            jdbc.update("UPDATE carts SET updated_at = CURRENT_TIMESTAMP WHERE cart_token = ?", cartToken);
+        }
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\cart\CartResponse.java ==========
+
+package com.jewelwise.cart;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public record CartResponse(
+        String cartToken,
+        List<CartItemResponse> items,
+        List<CartItemResponse> unavailableItems,
+        int totalItemCount,
+        BigDecimal subtotal,
+        BigDecimal deliveryFee,
+        BigDecimal freeDeliveryThreshold,
+        BigDecimal totalAmount,
+        String currency
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\cart\UpdateCartQuantityRequest.java ==========
+
+package com.jewelwise.cart;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+
+public record UpdateCartQuantityRequest(
+        @NotBlank(message = "Cart token is required.")
+        String cartToken,
+        @Min(value = 0, message = "Quantity cannot be negative.")
+        @Max(value = 20, message = "Maximum quantity per item is 20.")
+        int quantity
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\chat\ChatController.java ==========
+
+package com.jewelwise.chat;
+
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/chat")
+public class ChatController {
+
+    private final ChatService chatService;
+
+    public ChatController(ChatService chatService) {
+        this.chatService = chatService;
+    }
+
+    @PostMapping
+    public ChatResponse chat(@Valid @RequestBody ChatRequest request) {
+        return chatService.respond(request.message());
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\chat\ChatRequest.java ==========
+
+package com.jewelwise.chat;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record ChatRequest(
+        @NotBlank(message = "Please enter a message.")
+        @Size(max = 500, message = "Message cannot exceed 500 characters.")
+        String message
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\chat\ChatResponse.java ==========
+
+package com.jewelwise.chat;
+
+import com.jewelwise.product.ProductResponse;
+
+import java.util.List;
+
+public record ChatResponse(
+        String reply,
+        List<ProductResponse> suggestions,
+        List<QuickLink> quickLinks
+) {
+    public record QuickLink(String label, String url) {}
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\chat\ChatService.java ==========
+
+package com.jewelwise.chat;
+
+import com.jewelwise.product.ProductRepository;
+import com.jewelwise.product.ProductResponse;
+import org.springframework.stereotype.Service;
+
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+@Service
+public class ChatService {
+
+    private static final Pattern UNDER_PRICE_PATTERN = Pattern.compile("(?:under|below|less than|max|budget|within|upto|up to)\\s*(?:rs\\.?|inr|₹)?\\s*(\\d+(?:,\\d+)*)");
+    private static final Pattern OVER_PRICE_PATTERN = Pattern.compile("(?:above|over|more than|min|at least)\\s*(?:rs\\.?|inr|₹)?\\s*(\\d+(?:,\\d+)*)");
+    private static final Pattern PRODUCT_ID_PATTERN = Pattern.compile("\\b(RIN|BAN|NEC|EAR|BRA|CHA|PEN)-(\\d{3})\\b", Pattern.CASE_INSENSITIVE);
+
+    private final ProductRepository products;
+
+    public ChatService(ProductRepository products) {
+        this.products = products;
+    }
+
+    public ChatResponse respond(String rawMessage) {
+        String msg = rawMessage == null ? "" : rawMessage.trim();
+        String lower = msg.toLowerCase(Locale.ROOT);
+
+        // 1. Direct Product ID lookup
+        Matcher idMatcher = PRODUCT_ID_PATTERN.matcher(msg);
+        if (idMatcher.find()) {
+            String pid = idMatcher.group(0).toUpperCase(Locale.ROOT);
+            Optional<ProductResponse> found = products.findById(pid);
+            if (found.isPresent()) {
+                ProductResponse p = found.get();
+                return new ChatResponse(
+                        formatProductSummary(p),
+                        List.of(p),
+                        List.of(
+                                new ChatResponse.QuickLink("Browse " + p.category(), "shop.html?category=" + p.category()),
+                                new ChatResponse.QuickLink("Compare in Finder", "recommend.html")
+                        )
+                );
+            }
+        }
+
+        // 2. Greeting / Help
+        if (lower.matches("^(hi|hello|hey|namaste|good morning|good evening|help|start).*") && lower.length() < 32) {
+            return new ChatResponse(
+                    "Hello! I am the JewelWise Jewellery Assistant. I can search our 70-piece catalogue, check real prices in INR, explain materials (Gold, Silver, Platinum, Pearl, Diamond/Stones), or help you understand recommendation trade-offs. Try asking: \"Show gold rings under ₹15,000\" or \"Tell me about platinum vs silver\".",
+                    List.of(),
+                    List.of(
+                            new ChatResponse.QuickLink("Browse All 70 Pieces", "shop.html"),
+                            new ChatResponse.QuickLink("Find My Jewellery", "recommend.html")
+                    )
+            );
+        }
+
+        // 3. Trade-off / Recommendation methodology questions
+        if (containsAny(lower, "trade-off", "trade-offs", "tradeoff", "tradeoffs", "trade off", "trade offs", "recommend", "how does jewelwise work", "scoring", "match score", "exact match", "alternative")) {
+            if (!hasCatalogueFilterSignal(lower)) {
+                return new ChatResponse(
+                        "JewelWise evaluates every piece across 5 weighted criteria: Budget (30%), Category (25%), Material (20%), Outfit (15%), and Usage Type (10%).\n" +
+                        "• Exact Match (100%): satisfies all active preferences.\n" +
+                        "• Close Match (70–99%): meets most criteria with minor compromises (e.g., slight budget stretch or related category like Ring ↔ Band).\n" +
+                        "• Alternative (<70%): stays visible so you can compare trade-offs honestly instead of seeing zero results. You can also mark criteria as Essential in Find Jewellery.",
+                        List.of(),
+                        List.of(new ChatResponse.QuickLink("Open Preference Finder", "recommend.html"))
+                );
+            }
+        }
+
+        // 4. Delivery / Cart / Payment questions
+        if (containsAny(lower, "delivery", "shipping", "cod", "cash on delivery", "payment", "pay")) {
+            return new ChatResponse(
+                    "JewelWise offers free insured delivery on orders of ₹2,000 or more (₹99 standard delivery below ₹2,000). At checkout, you can test our simulated academic payment flow with UPI, Card, NetBanking, or Cash on Delivery—no real financial transaction occurs.",
+                    List.of(),
+                    List.of(
+                            new ChatResponse.QuickLink("View Cart", "cart.html"),
+                            new ChatResponse.QuickLink("Browse Catalogue", "shop.html")
+                    )
+            );
+        }
+
+        // 5. Material knowledge questions (when not specifically asking to list/buy products)
+        String detectedMaterial = detectMaterial(lower);
+        if (detectedMaterial != null && containsAny(lower, "care", "clean", "difference", "vs", "tarnish", "what is", "about", "explain", "durable", "daily")) {
+            List<ProductResponse> matSamples = products.search(null, detectCategory(lower), detectedMaterial, null, null, null, null, null, "price_asc")
+                    .stream().limit(3).toList();
+            return new ChatResponse(
+                    explainMaterial(detectedMaterial) + "\n\nHere are a few " + detectedMaterial + " pieces from our catalogue:",
+                    matSamples,
+                    List.of(
+                            new ChatResponse.QuickLink("Filter " + detectedMaterial + " in Shop", "shop.html?q=" + encode(detectedMaterial)),
+                            new ChatResponse.QuickLink("Match by Preferences", "recommend.html")
+                    )
+            );
+        }
+
+        // 6. Categories overview
+        if (containsAny(lower, "categories", "what do you sell", "what types", "catalogue", "how many products") && detectCategory(lower) == null && detectedMaterial == null) {
+            return new ChatResponse(
+                    "Our database catalogue has exactly 70 pieces—10 items in each of 7 categories: Rings, Bands, Necklaces, Earrings, Bracelets, Chains, and Pendants. Prices range from ₹499 to ₹40,361.",
+                    List.of(),
+                    List.of(
+                            new ChatResponse.QuickLink("Rings", "shop.html?category=ring"),
+                            new ChatResponse.QuickLink("Necklaces", "shop.html?category=necklace"),
+                            new ChatResponse.QuickLink("Earrings", "shop.html?category=earring"),
+                            new ChatResponse.QuickLink("Bracelets", "shop.html?category=bracelet")
+                    )
+            );
+        }
+
+        // 7. Extract structured filters from user query and search real MySQL catalogue
+        String category = detectCategory(lower);
+        String material = detectedMaterial;
+        String outfit = detectOutfit(lower);
+        String type = detectType(lower);
+        String audience = detectAudience(lower);
+        BigDecimal maxBudget = extractPrice(UNDER_PRICE_PATTERN, lower);
+        BigDecimal minBudget = extractPrice(OVER_PRICE_PATTERN, lower);
+
+        // Standalone price-only mention like "₹1500" or "15000" if combined with "price" or "budget"
+        if (maxBudget == null && containsAny(lower, "budget", "under", "cheap", "affordable", "lowest")) {
+            if (containsAny(lower, "cheap", "affordable", "lowest", "budget-friendly")) {
+                maxBudget = new BigDecimal("2000");
+            }
+        }
+
+        String sort = containsAny(lower, "expensive", "highest", "luxury", "premium") ? "price_desc" : "price_asc";
+
+        // First try structured filter query if any structured criteria matched
+        List<ProductResponse> matches = List.of();
+        if (category != null || material != null || outfit != null || type != null || audience != null || maxBudget != null || minBudget != null) {
+            matches = products.search(null, category, material, outfit, type, audience, minBudget, maxBudget, sort);
+        }
+
+        // Also check direct product name / keyword search if no structured matches or if user asked about a specific name
+        if (matches.isEmpty()) {
+            String keyword = extractKeyword(lower);
+            if (!keyword.isBlank()) {
+                matches = products.search(keyword, null, null, null, null, null, minBudget, maxBudget, sort);
+            }
+        }
+
+        // Check individual meaningful words if still empty (e.g., "how much is shamsi ring")
+        if (matches.isEmpty()) {
+            List<ProductResponse> all = products.search(null, null, null, null, null, null, null, null, "name_asc");
+            List<String> tokens = Arrays.stream(lower.replaceAll("[^a-z0-9 ]", " ").split("\\s+"))
+                    .filter(t -> t.length() >= 4 && !STOP_WORDS.contains(t))
+                    .toList();
+            if (!tokens.isEmpty()) {
+                matches = all.stream()
+                        .filter(p -> {
+                            String hay = (p.name() + " " + p.category() + " " + p.finish() + " " + p.description() + " " + String.join(" ", p.materials())).toLowerCase(Locale.ROOT);
+                            return tokens.stream().anyMatch(hay::contains);
+                        })
+                        .limit(5)
+                        .toList();
+            }
+        }
+
+        if (!matches.isEmpty()) {
+            List<ProductResponse> top = matches.stream().limit(4).toList();
+            StringBuilder reply = new StringBuilder();
+            if (matches.size() == 1) {
+                reply.append(formatProductSummary(matches.get(0)));
+            } else {
+                reply.append("I found ").append(matches.size()).append(" matching piece");
+                if (matches.size() > 1) reply.append("s");
+                reply.append(" in the JewelWise database");
+                if (maxBudget != null) {
+                    reply.append(" within ₹").append(formatInr(maxBudget));
+                }
+                reply.append(". Here ").append(top.size() == 1 ? "is the top option" : "are the top " + top.size() + " options").append(":");
+            }
+
+            List<ChatResponse.QuickLink> links = new ArrayList<>();
+            if (category != null) {
+                links.add(new ChatResponse.QuickLink("View All " + category, "shop.html?category=" + encode(category)));
+            } else {
+                links.add(new ChatResponse.QuickLink("Open Full Shop", "shop.html"));
+            }
+            links.add(new ChatResponse.QuickLink("Get Trade-off Analysis", "recommend.html"));
+            return new ChatResponse(reply.toString(), top, links);
+        }
+
+        // If structured query returned 0 (e.g. "platinum earrings" or "rings under 500"), give honest trade-off guidance!
+        if (category != null || material != null || maxBudget != null) {
+            List<ProductResponse> fallback = products.search(null, category, null, null, null, null, null, null, "price_asc")
+                    .stream().limit(3).toList();
+            if (fallback.isEmpty() && material != null) {
+                fallback = products.search(null, null, material, null, null, null, null, null, "price_asc")
+                        .stream().limit(3).toList();
+            }
+            String advice = "No exact database match satisfied all of those constraints simultaneously. " +
+                    "In JewelWise's Find Jewellery tool, you can relax one criterion (like budget or material) to see ranked Close Matches and honest trade-offs. " +
+                    (fallback.isEmpty() ? "" : "Here are the closest catalogue alternatives:");
+            return new ChatResponse(
+                    advice,
+                    fallback,
+                    List.of(new ChatResponse.QuickLink("Compare Alternatives in Finder", "recommend.html"))
+            );
+        }
+
+        return new ChatResponse(
+                "I couldn't match a specific product from that message, and I never invent items outside our 70-piece catalogue. Try asking for a category (Rings, Bands, Necklaces, Earrings, Bracelets, Chains, Pendants), a material (Gold, Silver, Platinum, Pearl, Diamond/Stones), or a budget like \"earrings under 1500\".",
+                List.of(),
+                List.of(
+                        new ChatResponse.QuickLink("Browse All 70 Products", "shop.html"),
+                        new ChatResponse.QuickLink("Find Jewellery", "recommend.html")
+                )
+        );
+    }
+
+    private String formatProductSummary(ProductResponse p) {
+        return String.format(
+                "%s (%s, %s) — %s finish, made with %s, priced at ₹%s. %s",
+                p.name(),
+                p.id(),
+                p.category(),
+                p.finish() != null ? p.finish() : "Classic",
+                p.materials().isEmpty() ? "unspecified material" : String.join(" & ", p.materials()),
+                formatInr(p.price()),
+                p.description()
+        );
+    }
+
+    private String explainMaterial(String material) {
+        return switch (material) {
+            case "Gold" -> "Gold (Yellow Gold & Rose Gold) offers warm lustre and strong tarnish resistance, making it ideal for daily wear and heirlooms, though it sits at a higher price tier than silver.";
+            case "Silver" -> "925 & Oxidised Silver give you crisp, versatile styling at an accessible price point (₹499–₹1,799 in our catalogue). Keep silver dry and store it in an airtight pouch to minimize tarnishing.";
+            case "Platinum" -> "Platinum is a naturally white, hypoallergenic, high-density precious metal that resists oxidation and retains its tone over time, though it carries a premium budget requirement.";
+            case "Pearl" -> "Freshwater Pearl adds timeless elegance for ethnic, formal, and workwear looks. Avoid direct perfume or harsh chemicals and wipe pearls gently with a soft cloth after wearing.";
+            case "Diamond/Stones" -> "Diamond & Stone pieces (including ruby, emerald, zircon, kundan, and crystal accents) deliver high visual brilliance for festive and partywear occasions.";
+            default -> "JewelWise covers Gold, Silver, Platinum, Pearl, and Diamond/Stones across 70 structured pieces.";
+        };
+    }
+
+    private boolean hasCatalogueFilterSignal(String lower) {
+        return detectCategory(lower) != null || detectMaterial(lower) != null ||
+                UNDER_PRICE_PATTERN.matcher(lower).find() || OVER_PRICE_PATTERN.matcher(lower).find();
+    }
+
+    private String detectCategory(String lower) {
+        if (containsAny(lower, "ring", "rings")) return "Rings";
+        if (containsAny(lower, "band", "bands")) return "Bands";
+        if (containsAny(lower, "necklace", "necklaces", "choker")) return "Necklaces";
+        if (containsAny(lower, "earring", "earrings", "stud", "studs", "hoop", "hoops", "jhumka", "jhumkas")) return "Earrings";
+        if (containsAny(lower, "bracelet", "bracelets", "cuff", "cuffs")) return "Bracelets";
+        if (containsAny(lower, "chain", "chains")) return "Chains";
+        if (containsAny(lower, "pendant", "pendants")) return "Pendants";
+        return null;
+    }
+
+    private String detectMaterial(String lower) {
+        if (containsAny(lower, "platinum")) return "Platinum";
+        if (containsAny(lower, "pearl")) return "Pearl";
+        if (containsAny(lower, "diamond", "ruby", "emerald", "zircon", "crystal", "kundan", "stone")) return "Diamond/Stones";
+        if (containsAny(lower, "silver")) return "Silver";
+        if (containsAny(lower, "gold", "rose gold", "yellow gold")) return "Gold";
+        return null;
+    }
+
+    private String detectOutfit(String lower) {
+        if (containsAny(lower, "ethnic", "saree", "kurta", "lehenga", "traditional")) return "Ethnic Wear";
+        if (containsAny(lower, "western", "gown", "cocktail", "party wear")) return "Party Wear (Western)";
+        if (containsAny(lower, "casual", "jeans", "everyday", "t-shirt")) return "Casual (Jeans & Top)";
+        return null;
+    }
+
+    private String detectType(String lower) {
+        if (containsAny(lower, "office", "work", "professional", "formal")) return "Professional/Work";
+        if (containsAny(lower, "festive", "wedding", "traditional", "puja")) return "Traditional/Festive";
+        if (containsAny(lower, "party", "partywear", "evening")) return "Partywear";
+        if (containsAny(lower, "daily", "everyday")) return "Daily Wear";
+        return null;
+    }
+
+    private String detectAudience(String lower) {
+        if (containsAny(lower, "women", "woman", "ladies", "her", "girl")) return "Women";
+        if (containsAny(lower, "men", "man", "mens", "him", "boy")) return "Men";
+        if (containsAny(lower, "unisex")) return "Unisex";
+        return null;
+    }
+
+    private BigDecimal extractPrice(Pattern pattern, String lower) {
+        Matcher m = pattern.matcher(lower);
+        if (!m.find()) return null;
+        try {
+            return new BigDecimal(m.group(1).replace(",", ""));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    private String extractKeyword(String lower) {
+        String cleaned = lower
+                .replaceAll("(how much is|what is the price of|price of|show me|find me|find|search for|search|looking for|tell me about|recommend|suggest|please|can you)", " ")
+                .replaceAll("[^a-z0-9\\s-]", " ")
+                .trim()
+                .replaceAll("\\s+", " ");
+        return cleaned;
+    }
+
+    private boolean containsAny(String text, String... phrases) {
+        for (String p : phrases) {
+            if (Pattern.compile("\\b" + Pattern.quote(p) + "\\b").matcher(text).find()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String formatInr(BigDecimal amount) {
+        NumberFormat nf = NumberFormat.getNumberInstance(Locale.of("en", "IN"));
+        nf.setMaximumFractionDigits(0);
+        return nf.format(amount);
+    }
+
+    private String encode(String val) {
+        return java.net.URLEncoder.encode(val, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private static final Set<String> STOP_WORDS = Set.of(
+            "what", "which", "where", "when", "have", "with", "this", "that", "from",
+            "your", "about", "much", "does", "cost", "price", "show", "find", "want",
+            "need", "some", "best", "good", "nice", "jewelwise", "jewellery", "jewelry"
+    );
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\config\CorsConfig.java ==========
+
+package com.jewelwise.config;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import java.util.Arrays;
+
+@Configuration
+public class CorsConfig implements WebMvcConfigurer {
+
+    @Value("${app.cors.allowed-origins:*}")
+    private String allowedOrigins;
+
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        String[] patterns = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toArray(String[]::new);
+        if (patterns.length == 0) {
+            patterns = new String[]{"*"};
+        }
+        registry.addMapping("/api/**")
+                .allowedOriginPatterns(patterns)
+                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+                .allowedHeaders("*");
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\config\GlobalExceptionHandler.java ==========
+
+package com.jewelwise.config;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.NoSuchElementException;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        for (FieldError err : ex.getBindingResult().getFieldErrors()) {
+            fieldErrors.putIfAbsent(err.getField(), err.getDefaultMessage());
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", "VALIDATION_ERROR");
+        body.put("message", fieldErrors.values().stream().findFirst().orElse("Invalid request input."));
+        body.put("fields", fieldErrors);
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex) {
+        return ResponseEntity.badRequest().body(Map.of(
+                "error", "BAD_REQUEST",
+                "message", ex.getMessage()
+        ));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, Object>> handleIllegalState(IllegalStateException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "error", "CONFLICT",
+                "message", ex.getMessage()
+        ));
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(NoSuchElementException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                "error", "NOT_FOUND",
+                "message", ex.getMessage()
+        ));
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\config\SchemaInitializer.java ==========
+
+package com.jewelwise.config;
+
+import jakarta.annotation.PostConstruct;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+/**
+ * Ensures e-commerce persistence tables (carts, cart_items, orders, order_items, payments)
+ * exist at application startup without modifying or dropping existing product catalogue records.
+ */
+@Component
+public class SchemaInitializer {
+
+    private final JdbcTemplate jdbc;
+
+    public SchemaInitializer(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @PostConstruct
+    public void ensureEcommerceTables() {
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS carts (
+                  cart_token VARCHAR(64) PRIMARY KEY,
+                  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """);
+
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS cart_items (
+                  cart_item_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                  cart_token VARCHAR(64) NOT NULL,
+                  product_id VARCHAR(20) NOT NULL,
+                  quantity INT NOT NULL DEFAULT 1,
+                  added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                  CONSTRAINT uq_cart_product UNIQUE (cart_token, product_id),
+                  CONSTRAINT chk_cart_qty CHECK (quantity > 0)
+                )
+                """);
+
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS orders (
+                  order_id VARCHAR(32) PRIMARY KEY,
+                  idempotency_key VARCHAR(64) NOT NULL UNIQUE,
+                  cart_token VARCHAR(64),
+                  customer_name VARCHAR(120) NOT NULL,
+                  email VARCHAR(160) NOT NULL,
+                  phone VARCHAR(20) NOT NULL,
+                  delivery_address TEXT NOT NULL,
+                  city VARCHAR(80) NOT NULL,
+                  state VARCHAR(80) NOT NULL,
+                  pincode VARCHAR(12) NOT NULL,
+                  subtotal DECIMAL(10,2) NOT NULL,
+                  delivery_fee DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+                  total_amount DECIMAL(10,2) NOT NULL,
+                  currency CHAR(3) NOT NULL DEFAULT 'INR',
+                  order_status VARCHAR(32) NOT NULL,
+                  payment_method VARCHAR(40) NOT NULL,
+                  payment_status VARCHAR(32) NOT NULL,
+                  payment_reference VARCHAR(64),
+                  payment_note VARCHAR(255),
+                  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """);
+
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS order_items (
+                  order_item_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+                  order_id VARCHAR(32) NOT NULL,
+                  product_id VARCHAR(20) NOT NULL,
+                  product_name VARCHAR(120) NOT NULL,
+                  unit_price DECIMAL(10,2) NOT NULL,
+                  quantity INT NOT NULL,
+                  line_total DECIMAL(10,2) NOT NULL,
+                  image_url VARCHAR(500)
+                )
+                """);
+
+        jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS payments (
+                  payment_id VARCHAR(40) PRIMARY KEY,
+                  order_id VARCHAR(32) NOT NULL,
+                  payment_method VARCHAR(40) NOT NULL,
+                  outcome VARCHAR(24) NOT NULL,
+                  amount DECIMAL(10,2) NOT NULL,
+                  currency CHAR(3) NOT NULL DEFAULT 'INR',
+                  status_message VARCHAR(255),
+                  is_simulated BOOLEAN NOT NULL DEFAULT TRUE,
+                  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """);
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\order\CreateOrderRequest.java ==========
+
+package com.jewelwise.order;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+import java.util.List;
+
+public record CreateOrderRequest(
+        @NotBlank(message = "Idempotency key is required.")
+        @Size(max = 64)
+        String idempotencyKey,
+
+        String cartToken,
+
+        @NotBlank(message = "Full name is required.")
+        @Size(min = 2, max = 120, message = "Full name must be between 2 and 120 characters.")
+        String customerName,
+
+        @NotBlank(message = "Email address is required.")
+        @Email(message = "Please enter a valid email address.")
+        @Size(max = 160)
+        String email,
+
+        @NotBlank(message = "Phone number is required.")
+        @Pattern(regexp = "^[0-9]{10}$", message = "Phone number must be exactly 10 digits.")
+        String phone,
+
+        @NotBlank(message = "Delivery address is required.")
+        @Size(min = 5, max = 500, message = "Please enter a complete delivery address.")
+        String deliveryAddress,
+
+        @NotBlank(message = "City is required.")
+        @Size(min = 2, max = 80, message = "Please enter a valid city.")
+        String city,
+
+        @NotBlank(message = "State is required.")
+        @Size(min = 2, max = 80, message = "Please enter a valid state.")
+        String state,
+
+        @NotBlank(message = "PIN code is required.")
+        @Pattern(regexp = "^[0-9]{6}$", message = "PIN code must be exactly 6 digits.")
+        String pincode,
+
+        @NotBlank(message = "Payment method is required.")
+        String paymentMethod,
+
+        @Valid
+        List<OrderItemRequest> items
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\order\OrderController.java ==========
+
+package com.jewelwise.order;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/orders")
+public class OrderController {
+
+    private final OrderService orderService;
+
+    public OrderController(OrderService orderService) {
+        this.orderService = orderService;
+    }
+
+    @PostMapping
+    public ResponseEntity<OrderResponse> createOrder(@Valid @RequestBody CreateOrderRequest request) {
+        OrderResponse created = orderService.createOrder(request);
+        HttpStatus status = created.idempotentReplay() ? HttpStatus.OK : HttpStatus.CREATED;
+        return ResponseEntity.status(status).body(created);
+    }
+
+    @PostMapping("/{orderId}/payment")
+    public ResponseEntity<OrderResponse> processSimulatedPayment(
+            @PathVariable String orderId,
+            @Valid @RequestBody SimulatedPaymentRequest request) {
+        return ResponseEntity.ok(orderService.processSimulatedPayment(orderId.trim(), request));
+    }
+
+    @GetMapping("/{orderId}")
+    public ResponseEntity<OrderResponse> getOrder(@PathVariable String orderId) {
+        return ResponseEntity.ok(orderService.getOrder(orderId.trim()));
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\order\OrderItemRequest.java ==========
+
+package com.jewelwise.order;
+
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+
+public record OrderItemRequest(
+        @NotBlank(message = "Product ID is required.")
+        String productId,
+        @Min(value = 1, message = "Quantity must be at least 1.")
+        @Max(value = 20, message = "Quantity cannot exceed 20.")
+        int quantity
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\order\OrderItemResponse.java ==========
+
+package com.jewelwise.order;
+
+import java.math.BigDecimal;
+
+public record OrderItemResponse(
+        String productId,
+        String productName,
+        BigDecimal unitPrice,
+        int quantity,
+        BigDecimal lineTotal,
+        String imageUrl
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\order\OrderResponse.java ==========
+
+package com.jewelwise.order;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public record OrderResponse(
+        String orderId,
+        String idempotencyKey,
+        String customerName,
+        String email,
+        String phone,
+        String deliveryAddress,
+        String city,
+        String state,
+        String pincode,
+        BigDecimal subtotal,
+        BigDecimal deliveryFee,
+        BigDecimal totalAmount,
+        String currency,
+        String orderStatus,
+        String paymentMethod,
+        String paymentStatus,
+        String paymentReference,
+        String paymentNote,
+        boolean simulatedDemo,
+        boolean idempotentReplay,
+        String createdAt,
+        List<OrderItemResponse> items,
+        List<PaymentRecordResponse> paymentHistory
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\order\OrderService.java ==========
+
+package com.jewelwise.order;
+
+import com.jewelwise.cart.CartItemResponse;
+import com.jewelwise.cart.CartRepository;
+import com.jewelwise.cart.CartResponse;
+import com.jewelwise.product.ProductRepository;
+import com.jewelwise.product.ProductResponse;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+
+@Service
+public class OrderService {
+
+    private static final Set<String> ALLOWED_PAYMENT_METHODS = Set.of(
+            "SIMULATED_UPI",
+            "SIMULATED_CARD",
+            "SIMULATED_NETBANKING",
+            "SIMULATED_COD"
+    );
+
+    private final JdbcTemplate jdbc;
+    private final CartRepository cartRepository;
+    private final ProductRepository productRepository;
+
+    public OrderService(JdbcTemplate jdbc, CartRepository cartRepository, ProductRepository productRepository) {
+        this.jdbc = jdbc;
+        this.cartRepository = cartRepository;
+        this.productRepository = productRepository;
+    }
+
+    private String normalizePaymentMethod(String raw) {
+        String upper = raw == null ? "" : raw.trim().toUpperCase(Locale.ROOT);
+        if (!ALLOWED_PAYMENT_METHODS.contains(upper)) {
+            throw new IllegalArgumentException(
+                    "Unsupported payment method. Please select SIMULATED_UPI, SIMULATED_CARD, SIMULATED_NETBANKING, or SIMULATED_COD."
+            );
+        }
+        return upper;
+    }
+
+    @Transactional
+    public OrderResponse createOrder(CreateOrderRequest req) {
+        String idempotencyKey = req.idempotencyKey().trim();
+        Optional<OrderResponse> existing = findByIdempotencyKey(idempotencyKey);
+        if (existing.isPresent()) {
+            OrderResponse prev = existing.get();
+            return new OrderResponse(
+                    prev.orderId(), prev.idempotencyKey(), prev.customerName(), prev.email(),
+                    prev.phone(), prev.deliveryAddress(), prev.city(), prev.state(), prev.pincode(),
+                    prev.subtotal(), prev.deliveryFee(), prev.totalAmount(), prev.currency(),
+                    prev.orderStatus(), prev.paymentMethod(), prev.paymentStatus(),
+                    prev.paymentReference(), prev.paymentNote(), prev.simulatedDemo(),
+                    true, prev.createdAt(), prev.items(), prev.paymentHistory()
+            );
+        }
+
+        String paymentMethod = normalizePaymentMethod(req.paymentMethod());
+        String cartToken = req.cartToken() != null ? req.cartToken().trim() : "";
+
+        List<OrderItemResponse> resolvedItems = resolveOrderItems(cartToken, req.items());
+        if (resolvedItems.isEmpty()) {
+            throw new IllegalArgumentException("Your cart is empty. Please add at least one product before checking out.");
+        }
+
+        BigDecimal subtotal = resolvedItems.stream()
+                .map(OrderItemResponse::lineTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2);
+        BigDecimal deliveryFee = CartRepository.calculateDeliveryFee(subtotal);
+        BigDecimal totalAmount = subtotal.add(deliveryFee).setScale(2);
+
+        String orderId = generateOrderId();
+        String initialNote = "Academic demonstration order initialized. Awaiting simulated payment confirmation.";
+
+        jdbc.update(
+                """
+                INSERT INTO orders (
+                    order_id, idempotency_key, cart_token, customer_name, email, phone,
+                    delivery_address, city, state, pincode, subtotal, delivery_fee, total_amount,
+                    currency, order_status, payment_method, payment_status, payment_reference, payment_note
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'INR', 'PENDING_PAYMENT', ?, 'PENDING', NULL, ?)
+                """,
+                orderId, idempotencyKey, cartToken.isBlank() ? null : cartToken,
+                req.customerName().trim(), req.email().trim(), req.phone().trim(),
+                req.deliveryAddress().trim(), req.city().trim(), req.state().trim(), req.pincode().trim(),
+                subtotal, deliveryFee, totalAmount, paymentMethod, initialNote
+        );
+
+        for (OrderItemResponse item : resolvedItems) {
+            jdbc.update(
+                    """
+                    INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity, line_total, image_url)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    orderId, item.productId(), item.productName(), item.unitPrice(),
+                    item.quantity(), item.lineTotal(), item.imageUrl()
+            );
+        }
+
+        return getOrder(orderId);
+    }
+
+    private List<OrderItemResponse> resolveOrderItems(String cartToken, List<OrderItemRequest> requestItems) {
+        if (cartToken != null && !cartToken.isBlank()) {
+            CartResponse cart = cartRepository.getCart(cartToken);
+            if (!cart.unavailableItems().isEmpty()) {
+                String names = cart.unavailableItems().stream()
+                        .map(CartItemResponse::productName)
+                        .reduce((a, b) -> a + ", " + b)
+                        .orElse("unavailable item");
+                throw new IllegalStateException("Please remove unavailable items before checkout: " + names);
+            }
+            if (!cart.items().isEmpty()) {
+                return cart.items().stream()
+                        .map(ci -> new OrderItemResponse(
+                                ci.productId(), ci.productName(), ci.unitPrice(),
+                                ci.quantity(), ci.lineTotal(), ci.imageUrl()
+                        ))
+                        .toList();
+            }
+        }
+
+        if (requestItems == null || requestItems.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, Integer> mergedQuantities = new LinkedHashMap<>();
+        for (OrderItemRequest item : requestItems) {
+            mergedQuantities.merge(item.productId().trim(), item.quantity(),
+                    (a, b) -> Math.min(CartRepository.MAX_ITEM_QUANTITY, a + b));
+        }
+
+        List<OrderItemResponse> resolved = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry : mergedQuantities.entrySet()) {
+            ProductResponse product = productRepository.findAnyById(entry.getKey())
+                    .orElseThrow(() -> new IllegalArgumentException("Product '" + entry.getKey() + "' does not exist."));
+            if (!product.available()) {
+                throw new IllegalStateException("Product '" + product.name() + "' is currently unavailable.");
+            }
+            int qty = entry.getValue();
+            BigDecimal lineTotal = product.price().multiply(BigDecimal.valueOf(qty)).setScale(2);
+            resolved.add(new OrderItemResponse(
+                    product.id(), product.name(), product.price(), qty, lineTotal, product.imageUrl()
+            ));
+        }
+        return resolved;
+    }
+
+    @Transactional
+    public OrderResponse processSimulatedPayment(String orderId, SimulatedPaymentRequest req) {
+        OrderResponse current = getOrder(orderId);
+
+        if ("CONFIRMED".equals(current.orderStatus()) && "SUCCESS".equals(current.paymentStatus())) {
+            throw new IllegalStateException("Payment has already been completed for order " + orderId + ".");
+        }
+
+        String method = req.paymentMethod() != null && !req.paymentMethod().isBlank()
+                ? normalizePaymentMethod(req.paymentMethod())
+                : current.paymentMethod();
+        String outcome = req.outcome().trim().toUpperCase(Locale.ROOT);
+
+        String newOrderStatus;
+        String newPaymentStatus;
+        String paymentReference = "SIM-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        String defaultMessage;
+
+        switch (outcome) {
+            case "SUCCESS" -> {
+                newOrderStatus = "CONFIRMED";
+                newPaymentStatus = "SUCCESS";
+                defaultMessage = "Simulated payment succeeded (academic demo; no real financial transaction occurred).";
+            }
+            case "FAILED" -> {
+                newOrderStatus = "PAYMENT_FAILED";
+                newPaymentStatus = "FAILED";
+                defaultMessage = "Simulated payment declined. Your cart remains preserved so you can retry.";
+            }
+            case "CANCELLED" -> {
+                newOrderStatus = "CANCELLED";
+                newPaymentStatus = "CANCELLED";
+                defaultMessage = "Simulated payment was cancelled by the user. No charge occurred and cart remains preserved.";
+            }
+            default -> throw new IllegalArgumentException("Unsupported payment outcome: " + outcome);
+        }
+
+        String statusMessage = (req.note() != null && !req.note().isBlank()) ? req.note().trim() : defaultMessage;
+        String paymentId = "PAY-" + UUID.randomUUID().toString().substring(0, 10).toUpperCase(Locale.ROOT);
+
+        jdbc.update(
+                """
+                INSERT INTO payments (payment_id, order_id, payment_method, outcome, amount, currency, status_message, is_simulated)
+                VALUES (?, ?, ?, ?, ?, 'INR', ?, TRUE)
+                """,
+                paymentId, orderId, method, outcome, current.totalAmount(), statusMessage
+        );
+
+        jdbc.update(
+                """
+                UPDATE orders
+                SET order_status = ?, payment_method = ?, payment_status = ?,
+                    payment_reference = ?, payment_note = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE order_id = ?
+                """,
+                newOrderStatus, method, newPaymentStatus, paymentReference, statusMessage, orderId
+        );
+
+        // Only clear the cart once payment succeeds — never lose cart before successful order processing.
+        if ("SUCCESS".equals(outcome)) {
+            List<String> tokens = jdbc.query(
+                    "SELECT cart_token FROM orders WHERE order_id = ?",
+                    (rs, rowNum) -> rs.getString("cart_token"),
+                    orderId
+            );
+            if (!tokens.isEmpty() && tokens.get(0) != null && !tokens.get(0).isBlank()) {
+                cartRepository.clearCart(tokens.get(0));
+            }
+        }
+
+        return getOrder(orderId);
+    }
+
+    public OrderResponse getOrder(String orderId) {
+        return findByOrderId(orderId)
+                .orElseThrow(() -> new NoSuchElementException("Order '" + orderId + "' was not found."));
+    }
+
+    private Optional<OrderResponse> findByOrderId(String orderId) {
+        return findOne("WHERE order_id = ?", orderId);
+    }
+
+    private Optional<OrderResponse> findByIdempotencyKey(String key) {
+        return findOne("WHERE idempotency_key = ?", key);
+    }
+
+    private Optional<OrderResponse> findOne(String whereClause, String param) {
+        List<OrderResponse> rows = jdbc.query(
+                "SELECT order_id, idempotency_key, customer_name, email, phone, delivery_address, city, state, pincode, " +
+                "subtotal, delivery_fee, total_amount, currency, order_status, payment_method, payment_status, " +
+                "payment_reference, payment_note, created_at FROM orders " + whereClause,
+                (rs, rowNum) -> {
+                    String oid = rs.getString("order_id");
+                    Timestamp ts = rs.getTimestamp("created_at");
+                    List<OrderItemResponse> items = findOrderItems(oid);
+                    List<PaymentRecordResponse> payments = findPaymentHistory(oid);
+                    return new OrderResponse(
+                            oid,
+                            rs.getString("idempotency_key"),
+                            rs.getString("customer_name"),
+                            rs.getString("email"),
+                            rs.getString("phone"),
+                            rs.getString("delivery_address"),
+                            rs.getString("city"),
+                            rs.getString("state"),
+                            rs.getString("pincode"),
+                            rs.getBigDecimal("subtotal"),
+                            rs.getBigDecimal("delivery_fee"),
+                            rs.getBigDecimal("total_amount"),
+                            rs.getString("currency"),
+                            rs.getString("order_status"),
+                            rs.getString("payment_method"),
+                            rs.getString("payment_status"),
+                            rs.getString("payment_reference"),
+                            rs.getString("payment_note"),
+                            true,
+                            false,
+                            ts != null ? ts.toInstant().toString() : "",
+                            items,
+                            payments
+                    );
+                },
+                param
+        );
+        return rows.stream().findFirst();
+    }
+
+    private List<OrderItemResponse> findOrderItems(String orderId) {
+        return jdbc.query(
+                "SELECT product_id, product_name, unit_price, quantity, line_total, image_url FROM order_items WHERE order_id = ? ORDER BY order_item_id ASC",
+                (rs, rowNum) -> new OrderItemResponse(
+                        rs.getString("product_id"),
+                        rs.getString("product_name"),
+                        rs.getBigDecimal("unit_price"),
+                        rs.getInt("quantity"),
+                        rs.getBigDecimal("line_total"),
+                        rs.getString("image_url")
+                ),
+                orderId
+        );
+    }
+
+    private List<PaymentRecordResponse> findPaymentHistory(String orderId) {
+        return jdbc.query(
+                "SELECT payment_id, payment_method, outcome, amount, currency, status_message, is_simulated, created_at FROM payments WHERE order_id = ? ORDER BY created_at DESC",
+                (rs, rowNum) -> {
+                    Timestamp ts = rs.getTimestamp("created_at");
+                    return new PaymentRecordResponse(
+                            rs.getString("payment_id"),
+                            rs.getString("payment_method"),
+                            rs.getString("outcome"),
+                            rs.getBigDecimal("amount"),
+                            rs.getString("currency"),
+                            rs.getString("status_message"),
+                            rs.getBoolean("is_simulated"),
+                            ts != null ? ts.toInstant().toString() : ""
+                    );
+                },
+                orderId
+        );
+    }
+
+    private String generateOrderId() {
+        String datePart = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        String randomPart = UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase(Locale.ROOT);
+        return "JW-" + datePart + "-" + randomPart;
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\order\PaymentRecordResponse.java ==========
+
+package com.jewelwise.order;
+
+import java.math.BigDecimal;
+
+public record PaymentRecordResponse(
+        String paymentId,
+        String paymentMethod,
+        String outcome,
+        BigDecimal amount,
+        String currency,
+        String statusMessage,
+        boolean simulated,
+        String createdAt
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\order\SimulatedPaymentRequest.java ==========
+
+package com.jewelwise.order;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+
+public record SimulatedPaymentRequest(
+        @NotBlank(message = "Payment outcome is required.")
+        @Pattern(regexp = "^(SUCCESS|FAILED|CANCELLED)$", message = "Outcome must be SUCCESS, FAILED, or CANCELLED.")
+        String outcome,
+        String paymentMethod,
+        String note
+) {}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\product\ProductController.java ==========
+
+package com.jewelwise.product;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/products")
+public class ProductController {
+    private final ProductRepository products;
+
+    public ProductController(ProductRepository products) {
+        this.products = products;
+    }
+
+    @GetMapping
+    public List<ProductResponse> getProducts(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String material,
+            @RequestParam(required = false) String outfit,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String audience,
+            @RequestParam(required = false) BigDecimal minBudget,
+            @RequestParam(required = false) BigDecimal maxBudget,
+            @RequestParam(required = false) String sort) {
+        return products.search(q, category, material, outfit, type, audience, minBudget, maxBudget, sort);
+    }
+
+    @GetMapping("/meta")
+    public Map<String, Object> getCatalogueMetadata() {
+        return products.getCatalogueMetadata();
+    }
+
+    @GetMapping("/{productId}")
+    public ResponseEntity<ProductResponse> getProduct(@PathVariable String productId) {
+        return products.findById(productId)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.<ProductResponse>notFound().build());
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\product\ProductRepository.java ==========
+
+package com.jewelwise.product;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.*;
+
+@Repository
+public class ProductRepository {
+    private final JdbcTemplate jdbc;
+
+    public ProductRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    private static final String SELECT = """
+        SELECT p.product_id, p.product_name, c.category_name, p.audience, p.finish,
+               p.price, p.currency, p.description, p.image_url, p.is_available,
+               (SELECT GROUP_CONCAT(m.material_name ORDER BY m.material_name SEPARATOR '|')
+                  FROM product_materials pm JOIN materials m ON m.material_id=pm.material_id
+                 WHERE pm.product_id=p.product_id) AS material_names,
+               (SELECT GROUP_CONCAT(o.outfit_name ORDER BY o.outfit_name SEPARATOR '|')
+                  FROM product_outfits po JOIN outfits o ON o.outfit_id=po.outfit_id
+                 WHERE po.product_id=p.product_id) AS outfit_names,
+               (SELECT GROUP_CONCAT(t.type_name ORDER BY t.type_name SEPARATOR '|')
+                  FROM product_usage_types pu JOIN usage_types t ON t.usage_type_id=pu.usage_type_id
+                 WHERE pu.product_id=p.product_id) AS type_names
+          FROM products p JOIN categories c ON c.category_id=p.category_id
+        """;
+
+    private static final Map<String, String> CATEGORY_ALIASES = Map.ofEntries(
+            Map.entry("ring", "Rings"), Map.entry("rings", "Rings"),
+            Map.entry("band", "Bands"), Map.entry("bands", "Bands"),
+            Map.entry("necklace", "Necklaces"), Map.entry("necklaces", "Necklaces"),
+            Map.entry("earring", "Earrings"), Map.entry("earrings", "Earrings"),
+            Map.entry("bracelet", "Bracelets"), Map.entry("bracelets", "Bracelets"),
+            Map.entry("chain", "Chains"), Map.entry("chains", "Chains"),
+            Map.entry("pendant", "Pendants"), Map.entry("pendants", "Pendants")
+    );
+
+    private static final Map<String, String> MATERIAL_ALIASES = Map.ofEntries(
+            Map.entry("gold", "Gold"),
+            Map.entry("silver", "Silver"),
+            Map.entry("platinum", "Platinum"),
+            Map.entry("pearl", "Pearl"),
+            Map.entry("diamond-stones", "Diamond/Stones"),
+            Map.entry("diamond/stones", "Diamond/Stones"),
+            Map.entry("diamond", "Diamond/Stones"),
+            Map.entry("stones", "Diamond/Stones")
+    );
+
+    private static final Map<String, String> OUTFIT_ALIASES = Map.ofEntries(
+            Map.entry("casual", "Casual (Jeans & Top)"),
+            Map.entry("casual (jeans & top)", "Casual (Jeans & Top)"),
+            Map.entry("ethnic", "Ethnic Wear"),
+            Map.entry("ethnic wear", "Ethnic Wear"),
+            Map.entry("party-western", "Party Wear (Western)"),
+            Map.entry("party wear (western)", "Party Wear (Western)")
+    );
+
+    private static final Map<String, String> TYPE_ALIASES = Map.ofEntries(
+            Map.entry("daily", "Daily Wear"),
+            Map.entry("daily wear", "Daily Wear"),
+            Map.entry("work", "Professional/Work"),
+            Map.entry("professional/work", "Professional/Work"),
+            Map.entry("professional / work", "Professional/Work"),
+            Map.entry("traditional-festive", "Traditional/Festive"),
+            Map.entry("traditional/festive", "Traditional/Festive"),
+            Map.entry("traditional / festive", "Traditional/Festive"),
+            Map.entry("partywear", "Partywear")
+    );
+
+    private final RowMapper<ProductResponse> mapper = this::mapRow;
+
+    private ProductResponse mapRow(ResultSet rs, int rowNum) throws SQLException {
+        return new ProductResponse(
+                rs.getString("product_id"), rs.getString("product_name"),
+                rs.getString("category_name"), rs.getString("audience"),
+                rs.getString("finish"), rs.getBigDecimal("price"),
+                rs.getString("currency"), rs.getString("description"),
+                rs.getString("image_url"), rs.getBoolean("is_available"),
+                split(rs.getString("material_names")), split(rs.getString("outfit_names")),
+                split(rs.getString("type_names"))
+        );
+    }
+
+    private List<String> split(String value) {
+        if (value == null || value.isBlank()) return List.of();
+        return Arrays.stream(value.split("\\|")).map(String::trim).filter(v -> !v.isEmpty()).toList();
+    }
+
+    public List<ProductResponse> search(String q, String category, String material,
+                                        String outfit, String type, String audience,
+                                        BigDecimal minBudget, BigDecimal maxBudget,
+                                        String sort) {
+        StringBuilder sql = new StringBuilder(SELECT).append(" WHERE p.is_available=TRUE ");
+        List<Object> args = new ArrayList<>();
+
+        if (q != null && !q.isBlank()) {
+            sql.append(" AND (LOWER(p.product_id) LIKE ? OR LOWER(p.product_name) LIKE ? OR LOWER(p.description) LIKE ? " +
+                    "OR LOWER(p.finish) LIKE ? OR LOWER(c.category_name) LIKE ? " +
+                    "OR EXISTS (SELECT 1 FROM product_materials pm JOIN materials m ON m.material_id=pm.material_id " +
+                    "WHERE pm.product_id=p.product_id AND LOWER(m.material_name) LIKE ?) " +
+                    "OR EXISTS (SELECT 1 FROM product_outfits po JOIN outfits o ON o.outfit_id=po.outfit_id " +
+                    "WHERE po.product_id=p.product_id AND LOWER(o.outfit_name) LIKE ?) " +
+                    "OR EXISTS (SELECT 1 FROM product_usage_types pu JOIN usage_types ut ON ut.usage_type_id=pu.usage_type_id " +
+                    "WHERE pu.product_id=p.product_id AND LOWER(ut.type_name) LIKE ?)) ");
+            String term = "%" + q.trim().toLowerCase(Locale.ROOT) + "%";
+            for (int i = 0; i < 8; i++) args.add(term);
+        }
+        addInFilter(sql, args, "c.category_name", category, CATEGORY_ALIASES);
+        addExistsFilter(sql, args, "product_materials", "materials", "material_id", "material_name", material, MATERIAL_ALIASES);
+        addExistsFilter(sql, args, "product_outfits", "outfits", "outfit_id", "outfit_name", outfit, OUTFIT_ALIASES);
+        addExistsFilter(sql, args, "product_usage_types", "usage_types", "usage_type_id", "type_name", type, TYPE_ALIASES);
+
+        if (audience != null && !audience.isBlank() && !audience.equalsIgnoreCase("all") && !audience.equalsIgnoreCase("any")) {
+            if (audience.equalsIgnoreCase("men") || audience.equalsIgnoreCase("women")) {
+                sql.append(" AND p.audience IN (?, 'Unisex') ");
+                args.add(audience.equalsIgnoreCase("men") ? "Men" : "Women");
+            } else {
+                sql.append(" AND LOWER(p.audience) = LOWER(?) ");
+                args.add(normalizeAudience(audience));
+            }
+        }
+        if (minBudget != null) {
+            sql.append(" AND p.price >= ? ");
+            args.add(minBudget);
+        }
+        if (maxBudget != null) {
+            sql.append(" AND p.price <= ? ");
+            args.add(maxBudget);
+        }
+
+        String orderClause = switch (sort == null ? "" : sort.trim().toLowerCase(Locale.ROOT)) {
+            case "price_asc" -> " ORDER BY p.price ASC, p.product_name ASC";
+            case "price_desc" -> " ORDER BY p.price DESC, p.product_name ASC";
+            default -> " ORDER BY p.product_name ASC";
+        };
+        sql.append(orderClause);
+        return jdbc.query(sql.toString(), mapper, args.toArray());
+    }
+
+    private void addInFilter(StringBuilder sql, List<Object> args, String column, String raw, Map<String, String> aliases) {
+        List<String> values = values(raw, aliases);
+        if (values.isEmpty()) return;
+        sql.append(" AND LOWER(").append(column).append(") IN (")
+                .append(String.join(",", Collections.nCopies(values.size(), "LOWER(?)")))
+                .append(") ");
+        args.addAll(values);
+    }
+
+    private void addExistsFilter(StringBuilder sql, List<Object> args, String bridge, String lookup,
+                                 String idColumn, String valueColumn, String raw, Map<String, String> aliases) {
+        List<String> values = values(raw, aliases);
+        if (values.isEmpty()) return;
+        sql.append(" AND EXISTS (SELECT 1 FROM ").append(bridge).append(" b JOIN ")
+                .append(lookup).append(" l ON l.").append(idColumn).append("=b.").append(idColumn)
+                .append(" WHERE b.product_id=p.product_id AND LOWER(l.").append(valueColumn).append(") IN (")
+                .append(String.join(",", Collections.nCopies(values.size(), "LOWER(?)")))
+                .append(")) ");
+        args.addAll(values);
+    }
+
+    private List<String> values(String raw, Map<String, String> aliases) {
+        if (raw == null || raw.isBlank() || raw.equalsIgnoreCase("all") || raw.equalsIgnoreCase("any")) return List.of();
+        return Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(v -> !v.isEmpty())
+                .map(v -> aliases != null ? aliases.getOrDefault(v.toLowerCase(Locale.ROOT), v) : v)
+                .toList();
+    }
+
+    private String normalizeAudience(String value) {
+        if (value.equalsIgnoreCase("men")) return "Men";
+        if (value.equalsIgnoreCase("women")) return "Women";
+        if (value.equalsIgnoreCase("unisex")) return "Unisex";
+        return value;
+    }
+
+    public Optional<ProductResponse> findById(String id) {
+        List<ProductResponse> rows = jdbc.query(SELECT + " WHERE p.product_id=? AND p.is_available=TRUE", mapper, id);
+        return rows.stream().findFirst();
+    }
+
+    public Optional<ProductResponse> findAnyById(String id) {
+        List<ProductResponse> rows = jdbc.query(SELECT + " WHERE p.product_id=?", mapper, id);
+        return rows.stream().findFirst();
+    }
+
+    public Map<String, Object> getCatalogueMetadata() {
+        List<Map<String, Object>> categoryCounts = jdbc.query(
+                """
+                SELECT c.category_name AS category, COUNT(p.product_id) AS productCount
+                FROM categories c
+                LEFT JOIN products p ON p.category_id = c.category_id AND p.is_available = TRUE
+                GROUP BY c.category_id, c.category_name
+                ORDER BY c.category_id
+                """,
+                (rs, rowNum) -> Map.of(
+                        "category", rs.getString("category"),
+                        "count", rs.getInt("productCount")
+                )
+        );
+        List<String> materials = jdbc.queryForList("SELECT material_name FROM materials ORDER BY material_id", String.class);
+        List<String> outfits = jdbc.queryForList("SELECT outfit_name FROM outfits ORDER BY outfit_id", String.class);
+        List<String> types = jdbc.queryForList("SELECT type_name FROM usage_types ORDER BY usage_type_id", String.class);
+        Map<String, Object> stats = jdbc.queryForMap(
+                "SELECT COUNT(*) AS totalProducts, COALESCE(MIN(price), 0) AS minPrice, COALESCE(MAX(price), 0) AS maxPrice FROM products WHERE is_available = TRUE"
+        );
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("totalProducts", stats.get("totalProducts"));
+        result.put("minPrice", stats.get("minPrice"));
+        result.put("maxPrice", stats.get("maxPrice"));
+        result.put("categories", categoryCounts);
+        result.put("materials", materials);
+        result.put("outfits", outfits);
+        result.put("types", types);
+        return result;
+    }
+}
+
+
+
+========== FILE: \backend\src\main\java\com\jewelwise\product\ProductResponse.java ==========
+
+package com.jewelwise.product;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+public record ProductResponse(
+        String id,
+        String name,
+        String category,
+        String audience,
+        String finish,
+        BigDecimal price,
+        String currency,
+        String description,
+        String imageUrl,
+        boolean available,
+        List<String> materials,
+        List<String> outfits,
+        List<String> types
+) {}
+
+
+
+========== FILE: \backend\src\test\java\com\jewelwise\JewelwiseBackendApplicationTests.java ==========
+
+package com.jewelwise;
+
+import com.jewelwise.cart.CartController;
+import com.jewelwise.cart.CartItemRequest;
+import com.jewelwise.cart.CartResponse;
+import com.jewelwise.cart.UpdateCartQuantityRequest;
+import com.jewelwise.chat.ChatController;
+import com.jewelwise.chat.ChatRequest;
+import com.jewelwise.chat.ChatResponse;
+import com.jewelwise.order.CreateOrderRequest;
+import com.jewelwise.order.OrderController;
+import com.jewelwise.order.OrderResponse;
+import com.jewelwise.order.SimulatedPaymentRequest;
+import com.jewelwise.product.ProductController;
+import com.jewelwise.product.ProductResponse;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+class JewelwiseBackendApplicationTests {
+
+    @Autowired
+    private HelloController helloController;
+
+    @Autowired
+    private ProductController productController;
+
+    @Autowired
+    private CartController cartController;
+
+    @Autowired
+    private OrderController orderController;
+
+    @Autowired
+    private ChatController chatController;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void healthEndpointReports70Products() {
+        ResponseEntity<Map<String, Object>> resp = helloController.checkHealth();
+        assertEquals(HttpStatus.OK, resp.getStatusCode());
+        assertNotNull(resp.getBody());
+        assertEquals("UP", resp.getBody().get("status"));
+        assertEquals(70, resp.getBody().get("availableProducts"));
+    }
+
+    @Test
+    void catalogueHas70ProductsAnd10PerCategory() {
+        List<ProductResponse> all = productController.getProducts(null, null, null, null, null, null, null, null, null);
+        assertEquals(70, all.size());
+
+        Map<String, Object> meta = productController.getCatalogueMetadata();
+        assertEquals(70L, ((Number) meta.get("totalProducts")).longValue());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> categories = (List<Map<String, Object>>) meta.get("categories");
+        assertEquals(7, categories.size());
+        for (Map<String, Object> cat : categories) {
+            assertEquals(10, ((Number) cat.get("count")).intValue(), "Category count mismatch for " + cat.get("category"));
+        }
+    }
+
+    @Test
+    void searchAndFiltersWorkAcrossAttributes() {
+        List<ProductResponse> diamondMatches = productController.getProducts("diamond", null, null, null, null, null, null, null, null);
+        assertFalse(diamondMatches.isEmpty());
+        assertTrue(diamondMatches.stream().anyMatch(p -> p.id().equals("RIN-001")));
+
+        List<ProductResponse> workRings = productController.getProducts(null, "Rings", null, null, "Professional/Work", null, null, null, null);
+        assertFalse(workRings.isEmpty());
+        assertTrue(workRings.stream().anyMatch(p -> p.id().equals("RIN-004")));
+
+        List<ProductResponse> under1000 = productController.getProducts(null, null, null, null, null, null, null, new BigDecimal("1000"), "price_asc");
+        assertFalse(under1000.isEmpty());
+        assertTrue(under1000.stream().allMatch(p -> p.price().compareTo(new BigDecimal("1000")) <= 0));
+    }
+
+    @Test
+    void cartPersistsCalculatesAndHandlesUnavailableProducts() {
+        String token = "test-cart-" + UUID.randomUUID();
+        CartResponse empty = cartController.getCart(token);
+        assertEquals(0, empty.totalItemCount());
+        assertEquals(new BigDecimal("0.00"), empty.totalAmount());
+
+        // Add BRA-001 (699 INR -> +99 delivery = 798)
+        CartResponse afterAdd = cartController.addItem(new CartItemRequest(token, "BRA-001", 1));
+        assertEquals(1, afterAdd.totalItemCount());
+        assertEquals(new BigDecimal("699.00"), afterAdd.subtotal());
+        assertEquals(new BigDecimal("99.00"), afterAdd.deliveryFee());
+        assertEquals(new BigDecimal("798.00"), afterAdd.totalAmount());
+
+        // Update quantity to 3 (2097 INR -> free delivery >= 2000)
+        CartResponse afterUpdate = cartController.updateQuantity("BRA-001", new UpdateCartQuantityRequest(token, 3));
+        assertEquals(3, afterUpdate.totalItemCount());
+        assertEquals(new BigDecimal("2097.00"), afterUpdate.subtotal());
+        assertEquals(new BigDecimal("0.00"), afterUpdate.deliveryFee());
+        assertEquals(new BigDecimal("2097.00"), afterUpdate.totalAmount());
+
+        // Simulate product becoming unavailable
+        jdbc.update("UPDATE products SET is_available = FALSE WHERE product_id = 'BRA-001'");
+        try {
+            CartResponse withUnavailable = cartController.getCart(token);
+            assertEquals(0, withUnavailable.items().size());
+            assertEquals(1, withUnavailable.unavailableItems().size());
+        } finally {
+            jdbc.update("UPDATE products SET is_available = TRUE WHERE product_id = 'BRA-001'");
+        }
+
+        CartResponse afterRemove = cartController.removeItem("BRA-001", token);
+        assertEquals(0, afterRemove.totalItemCount());
+    }
+
+    @Test
+    void checkoutIdempotencyAndSimulatedPaymentOutcomes() {
+        String token = "test-order-cart-" + UUID.randomUUID();
+        cartController.addItem(new CartItemRequest(token, "PEN-001", 1)); // 599
+        cartController.addItem(new CartItemRequest(token, "RIN-005", 1)); // 1699 -> subtotal 2298, free delivery
+
+        String idemKey = "idem-" + UUID.randomUUID();
+        CreateOrderRequest orderReq = new CreateOrderRequest(
+                idemKey,
+                token,
+                "Aarav Sharma",
+                "aarav@example.com",
+                "9876543210",
+                "42 MG Road, Indiranagar",
+                "Bengaluru",
+                "Karnataka",
+                "560038",
+                "SIMULATED_UPI",
+                null
+        );
+
+        ResponseEntity<OrderResponse> createdResp = orderController.createOrder(orderReq);
+        assertEquals(HttpStatus.CREATED, createdResp.getStatusCode());
+        OrderResponse order = createdResp.getBody();
+        assertNotNull(order);
+        assertTrue(order.orderId().startsWith("JW-"));
+        assertEquals("PENDING_PAYMENT", order.orderStatus());
+        assertEquals(new BigDecimal("2298.00"), order.totalAmount());
+        assertEquals(2, order.items().size());
+
+        // Cart must STILL contain items while payment is pending
+        assertEquals(2, cartController.getCart(token).totalItemCount());
+
+        // Duplicate submit with same idempotencyKey returns existing order without creating a second one
+        ResponseEntity<OrderResponse> replayResp = orderController.createOrder(orderReq);
+        assertEquals(HttpStatus.OK, replayResp.getStatusCode());
+        assertNotNull(replayResp.getBody());
+        assertTrue(replayResp.getBody().idempotentReplay());
+        assertEquals(order.orderId(), replayResp.getBody().orderId());
+
+        // Simulated FAILED payment preserves cart
+        OrderResponse failed = orderController.processSimulatedPayment(
+                order.orderId(),
+                new SimulatedPaymentRequest("FAILED", "SIMULATED_UPI", "Simulated bank decline")
+        ).getBody();
+        assertNotNull(failed);
+        assertEquals("PAYMENT_FAILED", failed.orderStatus());
+        assertEquals("FAILED", failed.paymentStatus());
+        assertEquals(2, cartController.getCart(token).totalItemCount());
+
+        // Simulated CANCELLED payment preserves cart
+        OrderResponse cancelled = orderController.processSimulatedPayment(
+                order.orderId(),
+                new SimulatedPaymentRequest("CANCELLED", "SIMULATED_CARD", "User cancelled")
+        ).getBody();
+        assertNotNull(cancelled);
+        assertEquals("CANCELLED", cancelled.orderStatus());
+        assertEquals("CANCELLED", cancelled.paymentStatus());
+        assertEquals(2, cartController.getCart(token).totalItemCount());
+
+        // Simulated SUCCESS payment confirms order and clears cart
+        OrderResponse paid = orderController.processSimulatedPayment(
+                order.orderId(),
+                new SimulatedPaymentRequest("SUCCESS", "SIMULATED_UPI", null)
+        ).getBody();
+        assertNotNull(paid);
+        assertEquals("CONFIRMED", paid.orderStatus());
+        assertEquals("SUCCESS", paid.paymentStatus());
+        assertEquals(3, paid.paymentHistory().size());
+        assertEquals(0, cartController.getCart(token).totalItemCount());
+
+        // Duplicate payment on already CONFIRMED order throws IllegalStateException (409)
+        assertThrows(IllegalStateException.class, () -> orderController.processSimulatedPayment(
+                order.orderId(),
+                new SimulatedPaymentRequest("SUCCESS", "SIMULATED_UPI", null)
+        ));
+    }
+
+    @Test
+    void chatbotUsesRealCatalogueRecords() {
+        ChatResponse ringReply = chatController.chat(new ChatRequest("Show gold rings under 15000"));
+        assertNotNull(ringReply);
+        assertFalse(ringReply.suggestions().isEmpty());
+        assertTrue(ringReply.suggestions().stream().allMatch(p -> p.category().equals("Rings")));
+        assertTrue(ringReply.suggestions().stream().allMatch(p -> p.price().compareTo(new BigDecimal("15000")) <= 0));
+
+        ChatResponse tradeoffReply = chatController.chat(new ChatRequest("How do trade-offs work?"));
+        assertTrue(tradeoffReply.reply().contains("Budget (30%)"));
+    }
+}
+
+
+
+========== FILE: \backend\src\test\resources\data.sql ==========
+
+INSERT INTO categories(category_name) VALUES ('Rings'),('Bands'),('Necklaces'),('Earrings'),('Bracelets'),('Chains'),('Pendants');
+INSERT INTO materials(material_name) VALUES ('Gold'),('Silver'),('Platinum'),('Pearl'),('Diamond/Stones');
+INSERT INTO outfits(outfit_name) VALUES ('Casual (Jeans & Top)'),('Ethnic Wear'),('Party Wear (Western)');
+INSERT INTO usage_types(type_name) VALUES ('Daily Wear'),('Professional/Work'),('Traditional/Festive'),('Partywear');
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-001','Shamsi Diamond Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Women','Yellow Gold',11740,'A delicate gold ring with a small diamond accent and a refined everyday profile.','/assets/products/rings-01.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-001',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-001',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-001',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-002','Rosebud Ruby Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Women','Yellow Gold',28425,'A ruby-coloured centre stone framed by a warm gold setting.','/assets/products/rings-02.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-002',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-002',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-003','Felicity Diamond Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Women','Yellow Gold',36795,'A polished gold ring with a bright diamond arrangement for special occasions.','/assets/products/rings-03.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-003',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-003',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-003',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-004','Classic Hallmark Gold Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Unisex','Yellow Gold',40361,'A simple 18K-style gold band with a clean, understated finish.','/assets/products/rings-04.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-004',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-004',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-004',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-004',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-005','Vanki Silver Zircon Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Women','925 Silver',1699,'A graceful silver ring with a subtle zircon detail inspired by traditional curves.','/assets/products/rings-05.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-005',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-005',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-005',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-006','Minimal Silver Stone Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Unisex','925 Silver',1501,'A slim silver ring with a small stone accent for easy everyday styling.','/assets/products/rings-06.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-006',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-006',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-006',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-007','Love Island Silver Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Women','925 Silver',1274,'A delicate silver ring with a small sparkling zircon detail.','/assets/products/rings-07.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-007',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-007',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-007',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-008','Open Leaf Silver Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Women','925 Silver',1104,'An open-ended silver ring with a leaf-inspired shape.','/assets/products/rings-08.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-008',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-008',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-009','Ancy Platinum Solitaire Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Women','Platinum',35593,'A classic platinum solitaire-inspired ring with a clean, elegant setting.','/assets/products/rings-09.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-009',(SELECT material_id FROM materials WHERE material_name='Platinum'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-009',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('RIN-010','Rose Gold Droplet Ring',(SELECT category_id FROM categories WHERE category_name='Rings'),'Women','Rose Gold',29964,'A warm rose-gold ring with a soft droplet silhouette.','/assets/products/rings-10.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('RIN-010',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('RIN-010',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('RIN-010',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-001','Classic Gold Comfort Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Unisex','Yellow Gold',8999,'A smooth rounded band designed for simple, comfortable everyday wear.','/assets/products/bands-01.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-001',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-001',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-001',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-001',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-002','Slim Gold Stack Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Women','Yellow Gold',6499,'A fine gold band that pairs easily with other rings.','/assets/products/bands-02.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-002',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-002',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-003','Rose Gold Minimal Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Unisex','Rose Gold',7499,'A minimal rose-gold band with a soft polished finish.','/assets/products/bands-03.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-003',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-003',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-003',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-003',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-004','Textured Gold Couple Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Unisex','Yellow Gold',10999,'A lightly textured gold band with a timeless profile.','/assets/products/bands-04.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-004',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-004',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-004',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-005','Classic Silver Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Unisex','925 Silver',1299,'A plain silver band with a neat, low-profile shape.','/assets/products/bands-05.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-005',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-005',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-005',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-006','Matte Silver Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Men','Matte Silver',1599,'A brushed silver-look band with a contemporary matte surface.','/assets/products/bands-06.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-006',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-006',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-006',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-006',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-007','Silver Twist Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Women','925 Silver',1799,'A slim twisted silver band with a subtle statement look.','/assets/products/bands-07.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-007',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-007',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-007',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-008','Platinum-look Slim Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Unisex','Platinum',8999,'A clean platinum band design with a smooth, understated finish.','/assets/products/bands-08.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-008',(SELECT material_id FROM materials WHERE material_name='Platinum'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-008',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-009','Platinum Edge Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Men','Platinum',12999,'A slightly wider band with fine edge detailing.','/assets/products/bands-09.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-009',(SELECT material_id FROM materials WHERE material_name='Platinum'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-009',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BAN-010','Rose Gold Bead-edge Band',(SELECT category_id FROM categories WHERE category_name='Bands'),'Women','Rose Gold',7999,'A rose-gold band finished with delicate beaded edges.','/assets/products/bands-10.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BAN-010',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BAN-010',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BAN-010',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-001','Golden Halo Necklace',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Women','Yellow Gold',2499,'A fine gold-tone necklace with a small halo-style centre detail.','/assets/products/necklaces-01.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-001',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-001',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-001',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-002','Golden Heart Necklace',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Women','Yellow Gold',1899,'A simple heart pendant on a delicate chain.','/assets/products/necklaces-02.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-002',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-002',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-003','Golden Leaf Necklace',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Women','Yellow Gold',2199,'A nature-inspired leaf motif on a lightweight chain.','/assets/products/necklaces-03.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-003',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-003',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-003',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-004','Antique Temple Necklace',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Women','Antique Gold',4999,'A traditional temple-inspired necklace with detailed motifs.','/assets/products/necklaces-04.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-004',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-004',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-004',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-005','Royal Kundan Choker',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Women','Gold-tone Kundan',5999,'A close-fitting festive choker with kundan-style stone detailing.','/assets/products/necklaces-05.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-005',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-005',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-005',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-006','Silver Moon Necklace',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Unisex','925 Silver',1499,'A small crescent-moon pendant on a fine silver chain.','/assets/products/necklaces-06.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-006',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-006',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-006',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-007','Silver Butterfly Necklace',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Women','925 Silver',1299,'A delicate butterfly motif with a bright silver finish.','/assets/products/necklaces-07.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-007',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-007',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-007',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-008','Silver Bar Necklace',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Unisex','925 Silver',1199,'A minimal horizontal bar pendant for understated styling.','/assets/products/necklaces-08.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-008',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-008',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-009','Platinum Infinity Necklace',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Women','Platinum',7999,'An infinity-inspired pendant with a refined platinum-look chain.','/assets/products/necklaces-09.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-009',(SELECT material_id FROM materials WHERE material_name='Platinum'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-009',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('NEC-010','Pearl Statement Choker',(SELECT category_id FROM categories WHERE category_name='Necklaces'),'Women','Freshwater Pearl',3499,'A pearl-focused statement choker for dressy occasions.','/assets/products/necklaces-10.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('NEC-010',(SELECT material_id FROM materials WHERE material_name='Pearl'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('NEC-010',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('NEC-010',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-001','Classic Gold Hoops',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Women','Yellow Gold',1799,'Medium-sized gold hoops with a clean rounded profile.','/assets/products/earrings-01.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-001',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-001',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-001',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-002','Golden Mini Studs',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Unisex','Yellow Gold',999,'Small gold studs designed for subtle everyday styling.','/assets/products/earrings-02.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-002',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-002',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-003','Gold Geometric Drops',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Women','Yellow Gold',2299,'Modern geometric drop earrings with a polished gold finish.','/assets/products/earrings-03.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-003',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-003',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-003',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-004','Royal Gold Jhumkas',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Women','Antique Gold',3299,'Traditional jhumka-inspired earrings with detailed hanging elements.','/assets/products/earrings-04.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-004',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-004',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-004',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-005','Golden Crystal Chandeliers',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Women','Gold-tone with crystals',3999,'Statement chandelier earrings with sparkling crystal accents.','/assets/products/earrings-05.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-005',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-005',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-005',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-006','Silver Mini Hoops',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Unisex','925 Silver',899,'Lightweight small silver hoops for everyday use.','/assets/products/earrings-06.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-006',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-006',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-006',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-007','Silver Star Studs',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Women','925 Silver',799,'Tiny star-shaped silver studs with a simple polished finish.','/assets/products/earrings-07.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-007',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-007',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-007',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-008','Oxidised Silver Jhumkas',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Women','Oxidised Silver',1599,'Oxidised-look jhumkas with a traditional silhouette.','/assets/products/earrings-08.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-008',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-008',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-009','Classic Pearl Studs',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Women','Freshwater Pearl',1499,'Simple pearl studs that work with both office and occasion outfits.','/assets/products/earrings-09.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-009',(SELECT material_id FROM materials WHERE material_name='Pearl'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-009',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('EAR-010','Diamond-look Solitaire Studs',(SELECT category_id FROM categories WHERE category_name='Earrings'),'Unisex','Clear Crystal',1999,'Solitaire-inspired studs with a bright clear stone appearance.','/assets/products/earrings-10.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('EAR-010',(SELECT material_id FROM materials WHERE material_name='Diamond/Stones'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('EAR-010',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('EAR-010',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-001','Slim Gold Chain Bracelet',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Women','Yellow Gold',699,'A fine chain bracelet with a delicate gold-tone finish.','/assets/products/bracelets-01.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-001',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-001',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-001',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-002','Dainty Silver Cuff',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Unisex','925 Silver',599,'A slim open cuff with a clean silver finish.','/assets/products/bracelets-02.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-002',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-002',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-003','Pearl Bead Bracelet',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Women','Freshwater Pearl',799,'A strand of small pearls for a soft traditional look.','/assets/products/bracelets-03.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-003',(SELECT material_id FROM materials WHERE material_name='Pearl'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-003',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-003',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-004','Crystal Tennis Bracelet',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Women','Clear Crystal',1299,'A line of sparkling crystal accents in a tennis-style setting.','/assets/products/bracelets-04.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-004',(SELECT material_id FROM materials WHERE material_name='Diamond/Stones'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-004',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-004',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-005','Gold Link Bracelet',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Unisex','Yellow Gold',999,'A simple linked bracelet with a polished gold-tone finish.','/assets/products/bracelets-05.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-005',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-005',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-005',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-006','Emerald Accent Bracelet',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Women','Green Stone',1199,'A bracelet with green stone accents for festive styling.','/assets/products/bracelets-06.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-006',(SELECT material_id FROM materials WHERE material_name='Diamond/Stones'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-006',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-006',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-007','Sculptural Gold Cuff',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Women','Yellow Gold',1499,'A bold sculptural cuff with a smooth gold-tone surface.','/assets/products/bracelets-07.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-007',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-007',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-007',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-008','Crystal Layered Bracelet',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Women','Clear Crystal',1399,'A layered bracelet look with small crystal accents.','/assets/products/bracelets-08.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-008',(SELECT material_id FROM materials WHERE material_name='Diamond/Stones'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-008',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-009','Pearl Cluster Bracelet',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Women','Freshwater Pearl',1699,'A clustered pearl design with a decorative, occasion-ready look.','/assets/products/bracelets-09.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-009',(SELECT material_id FROM materials WHERE material_name='Pearl'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-009',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('BRA-010','Chunky Gold Statement Cuff',(SELECT category_id FROM categories WHERE category_name='Bracelets'),'Unisex','Yellow Gold',1899,'A wider statement cuff with a bold polished gold-tone finish.','/assets/products/bracelets-10.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('BRA-010',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('BRA-010',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('BRA-010',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-001','Golden Classic Cable Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Unisex','Yellow Gold',2499,'A classic cable-link chain with evenly spaced oval links.','/assets/products/chains-01.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-001',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-001',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-001',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-002','Golden Figaro Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Unisex','Yellow Gold',2999,'A Figaro pattern alternating short and longer links.','/assets/products/chains-02.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-002',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-002',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-003','Golden Rope Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Unisex','Yellow Gold',3499,'A twisted rope-style chain with a textured reflective surface.','/assets/products/chains-03.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-003',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-003',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-003',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-004','Golden Box Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Unisex','Yellow Gold',2799,'A neat box-link chain with a clean geometric appearance.','/assets/products/chains-04.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-004',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-004',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-004',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-004',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-005','Golden Snake Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Unisex','Yellow Gold',3299,'A smooth flexible chain with closely connected links.','/assets/products/chains-05.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-005',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-005',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-005',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-005',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-006','Golden Singapore Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Women','Yellow Gold',2699,'A delicate twisted Singapore-style chain with subtle sparkle.','/assets/products/chains-06.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-006',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-006',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-006',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-007','Golden Herringbone Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Unisex','Yellow Gold',3999,'A flat herringbone chain with a sleek flowing profile.','/assets/products/chains-07.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-007',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-007',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-007',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-008','Golden Bead Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Women','Yellow Gold',2899,'A fine chain with small bead-like accents along its length.','/assets/products/chains-08.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-008',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-008',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-009','Golden Paperclip Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Unisex','Yellow Gold',3199,'An open elongated-link chain with a contemporary look.','/assets/products/chains-09.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-009',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-009',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('CHA-010','Golden Curb Chain',(SELECT category_id FROM categories WHERE category_name='Chains'),'Men','Yellow Gold',3699,'A classic curb-link chain with a slightly bold profile.','/assets/products/chains-10.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('CHA-010',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('CHA-010',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('CHA-010',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-001','Tiny Gold Heart Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Women','Yellow Gold',599,'A tiny heart-shaped pendant on a fine chain.','/assets/products/pendants-01.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-001',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-001',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-001',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-002','Geometric Silver Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Unisex','925 Silver',499,'A simple geometric pendant with a clean silver finish.','/assets/products/pendants-02.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-002',(SELECT material_id FROM materials WHERE material_name='Silver'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-002',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Professional/Work'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-002',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-003','Pearl Drop Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Women','Freshwater Pearl',799,'A single pearl drop suspended from a delicate setting.','/assets/products/pendants-03.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-003',(SELECT material_id FROM materials WHERE material_name='Pearl'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-003',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-003',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-004','Solitaire Crystal Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Women','Clear Crystal',999,'A solitaire-inspired clear stone pendant.','/assets/products/pendants-04.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-004',(SELECT material_id FROM materials WHERE material_name='Diamond/Stones'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-004',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-004',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-005','Gold Initial Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Unisex','Yellow Gold',699,'A minimal initial-style pendant with a gold-tone finish.','/assets/products/pendants-05.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-005',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-005',(SELECT outfit_id FROM outfits WHERE outfit_name='Casual (Jeans & Top)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-005',(SELECT usage_type_id FROM usage_types WHERE type_name='Daily Wear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-006','Emerald Statement Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Women','Green Stone',1199,'A green-stone centre pendant for traditional outfits.','/assets/products/pendants-06.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-006',(SELECT material_id FROM materials WHERE material_name='Diamond/Stones'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-006',(SELECT outfit_id FROM outfits WHERE outfit_name='Ethnic Wear'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-006',(SELECT usage_type_id FROM usage_types WHERE type_name='Traditional/Festive'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-007','Sculptural Gold Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Unisex','Yellow Gold',1499,'An abstract sculptural pendant with a bold polished surface.','/assets/products/pendants-07.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-007',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-007',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-007',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-008','Oversized Pearl Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Women','Freshwater Pearl',1599,'A larger pearl focal piece for statement styling.','/assets/products/pendants-08.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-008',(SELECT material_id FROM materials WHERE material_name='Pearl'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-008',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-008',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-009','Geometric Stone Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Unisex','Multicolour Stone',1699,'A geometric pendant with a colourful stone accent.','/assets/products/pendants-09.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-009',(SELECT material_id FROM materials WHERE material_name='Diamond/Stones'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-009',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-009',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO products(product_id,product_name,category_id,audience,finish,price,description,image_url) VALUES ('PEN-010','Layered Statement Pendant',(SELECT category_id FROM categories WHERE category_name='Pendants'),'Women','Yellow Gold',1899,'A layered pendant design with a contemporary gold-tone look.','/assets/products/pendants-10.jpg');
+INSERT INTO product_materials(product_id,material_id) VALUES ('PEN-010',(SELECT material_id FROM materials WHERE material_name='Gold'));
+INSERT INTO product_outfits(product_id,outfit_id) VALUES ('PEN-010',(SELECT outfit_id FROM outfits WHERE outfit_name='Party Wear (Western)'));
+INSERT INTO product_usage_types(product_id,usage_type_id) VALUES ('PEN-010',(SELECT usage_type_id FROM usage_types WHERE type_name='Partywear'));
+INSERT INTO product_materials(product_id, material_id)
+SELECT p.product_id, m.material_id
+FROM products p
+JOIN materials m ON m.material_name='Diamond/Stones'
+WHERE (
+  LOWER(p.product_name) LIKE '%diamond%' OR LOWER(p.description) LIKE '%diamond%' OR
+  LOWER(p.product_name) LIKE '%ruby%' OR LOWER(p.description) LIKE '%ruby%' OR
+  LOWER(p.product_name) LIKE '%sapphire%' OR LOWER(p.description) LIKE '%sapphire%' OR
+  LOWER(p.product_name) LIKE '%emerald%' OR LOWER(p.description) LIKE '%emerald%' OR
+  LOWER(p.product_name) LIKE '%zircon%' OR LOWER(p.description) LIKE '%zircon%' OR
+  LOWER(p.product_name) LIKE '%kundan%' OR LOWER(p.description) LIKE '%kundan%' OR
+  LOWER(p.product_name) LIKE '%stone%' OR LOWER(p.description) LIKE '%stone%' OR
+  LOWER(p.product_name) LIKE '%crystal%' OR LOWER(p.description) LIKE '%crystal%'
+)
+AND NOT EXISTS (
+  SELECT 1 FROM product_materials pm WHERE pm.product_id = p.product_id AND pm.material_id = m.material_id
+);
+
+
+
+========== FILE: \backend\src\test\resources\schema.sql ==========
+
+DROP TABLE IF EXISTS payments;
+DROP TABLE IF EXISTS order_items;
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS cart_items;
+DROP TABLE IF EXISTS carts;
+DROP TABLE IF EXISTS product_usage_types;
+DROP TABLE IF EXISTS product_outfits;
+DROP TABLE IF EXISTS product_materials;
+DROP TABLE IF EXISTS usage_types;
+DROP TABLE IF EXISTS outfits;
+DROP TABLE IF EXISTS materials;
+DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS categories;
+
+CREATE TABLE categories (
+  category_id INT AUTO_INCREMENT PRIMARY KEY,
+  category_name VARCHAR(40) NOT NULL UNIQUE
+);
+
+CREATE TABLE materials (
+  material_id INT AUTO_INCREMENT PRIMARY KEY,
+  material_name VARCHAR(40) NOT NULL UNIQUE
+);
+
+CREATE TABLE outfits (
+  outfit_id INT AUTO_INCREMENT PRIMARY KEY,
+  outfit_name VARCHAR(60) NOT NULL UNIQUE
+);
+
+CREATE TABLE usage_types (
+  usage_type_id INT AUTO_INCREMENT PRIMARY KEY,
+  type_name VARCHAR(60) NOT NULL UNIQUE
+);
+
+CREATE TABLE products (
+  product_id VARCHAR(20) PRIMARY KEY,
+  product_name VARCHAR(120) NOT NULL,
+  category_id INT NOT NULL,
+  audience VARCHAR(20) NOT NULL DEFAULT 'Unisex',
+  finish VARCHAR(80),
+  price DECIMAL(10,2) NOT NULL,
+  currency CHAR(3) NOT NULL DEFAULT 'INR',
+  description TEXT NOT NULL,
+  image_url VARCHAR(500),
+  is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_product_category FOREIGN KEY (category_id) REFERENCES categories(category_id)
+);
+
+CREATE TABLE product_materials (
+  product_id VARCHAR(20) NOT NULL,
+  material_id INT NOT NULL,
+  PRIMARY KEY (product_id, material_id),
+  FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE,
+  FOREIGN KEY (material_id) REFERENCES materials(material_id)
+);
+
+CREATE TABLE product_outfits (
+  product_id VARCHAR(20) NOT NULL,
+  outfit_id INT NOT NULL,
+  PRIMARY KEY (product_id, outfit_id),
+  FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE,
+  FOREIGN KEY (outfit_id) REFERENCES outfits(outfit_id)
+);
+
+CREATE TABLE product_usage_types (
+  product_id VARCHAR(20) NOT NULL,
+  usage_type_id INT NOT NULL,
+  PRIMARY KEY (product_id, usage_type_id),
+  FOREIGN KEY (product_id) REFERENCES products(product_id) ON DELETE CASCADE,
+  FOREIGN KEY (usage_type_id) REFERENCES usage_types(usage_type_id)
+);
+

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JewelWise Batch 1 Regression &amp; Recommendation Engine Tests</title>
+    <style>
+        body { font-family: monospace; padding: 24px; background: #FDFCFE; color: #2E2634; }
+        .status { padding: 12px 16px; border-radius: 8px; font-weight: bold; margin-bottom: 16px; }
+        .pass { background: #E8F5EC; color: #1F5E34; border: 1px solid #B8DFC5; }
+        .fail { background: #FDF2F4; color: #7A2334; border: 1px solid #E4A9B4; }
+        pre { background: #F8F3EB; padding: 16px; border-radius: 8px; overflow-x: auto; line-height: 1.5; }
+    </style>
+</head>
+<body>
+    <h1>JewelWise Recommendation Engine &amp; Batch 1 Test Runner</h1>
+    <div id="statusBanner" class="status">Running tests...</div>
+    <pre id="testLog"></pre>
+
+    <script src="../data.js"></script>
+    <script src="../catalogue-api.js"></script>
+    <script src="../recommendation-engine.js"></script>
+    <script src="recommendation-engine.test.js"></script>
+    <script>
+        (function () {
+            const statusEl = document.getElementById('statusBanner');
+            const logEl = document.getElementById('testLog');
+            try {
+                const results = window.runJewelWiseTests();
+                window.__JEWELWISE_TEST_RESULTS__ = results;
+                statusEl.className = results.failedTests === 0 ? 'status pass' : 'status fail';
+                statusEl.textContent = `PASSED: ${results.passedTests}/${results.totalTests} assertions (${results.failedTests} failed)`;
+                logEl.textContent = results.logs.join('\n');
+            } catch (err) {
+                statusEl.className = 'status fail';
+                statusEl.textContent = 'FAILED: ' + err.message;
+                logEl.textContent = err.stack || err.message;
+            }
+        })();
+    </script>
+</body>
+</html>

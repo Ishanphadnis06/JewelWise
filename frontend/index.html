@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>JewelWise | Find Your Perfect Jewellery</title>
+
+    <meta name="description" content="Discover jewellery that matches your budget, style and occasion with JewelWise.">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Navigation Bar -->
+    <header class="navbar">
+
+        <a href="index.html" class="logo">
+            Jewel<span>Wise</span>
+        </a>
+
+        <nav aria-label="Primary Navigation">
+            <a href="index.html" aria-current="page">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+        </nav>
+
+        <div class="nav-actions">
+            <button type="button" class="header-search-toggle" data-search-toggle aria-label="Open product search" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                <span>Search</span>
+            </button>
+            <form class="header-search-form" data-header-search-form action="shop.html" hidden>
+                <input type="search" name="q" placeholder="Search jewellery..." aria-label="Search jewellery products">
+                <button type="submit">Go</button>
+            </form>
+            <a href="cart.html" class="cart-button">
+                Cart <span id="cartCount">0</span>
+            </a>
+        </div>
+
+    </header>
+
+    <!-- Main Homepage -->
+    <main>
+
+        <!-- Hero Section -->
+        <section class="hero">
+
+            <div class="hero-content">
+
+                <p class="eyebrow">Jewellery, Chosen Wisely</p>
+
+                <h1>
+                    Find Jewellery That Feels Like
+                    <span>You.</span>
+                </h1>
+
+                <p>
+                    Discover thoughtful pieces tailored to your budget,
+                    personal style, and special occasions.
+                </p>
+
+                <div class="hero-actions">
+                    <a href="recommend.html" class="primary-button">
+                        Find Your Jewellery
+                    </a>
+                    <a href="shop.html" class="secondary-button">
+                        Browse 70-Piece Catalogue
+                    </a>
+                </div>
+
+            </div>
+
+            <div class="hero-image">
+
+                <img
+                    src="assets/products/necklaces-01.jpg"
+                    onerror="this.src='https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=900'"
+                    alt="Sculpted JewelWise necklace and fine metallic craftsmanship">
+
+            </div>
+
+        </section>
+
+        <!-- Categories Preview (All 7 Categories) -->
+        <section class="categories">
+
+            <div class="section-header">
+                <p class="eyebrow">Explore Our Collection</p>
+                <h2>Shop By Category</h2>
+                <p class="section-subtitle">
+                    Explore 70 curated pieces across all seven signature categories for everyday grace and celebratory moments.
+                </p>
+            </div>
+
+            <div class="category-grid category-grid-seven">
+
+                <a href="shop.html?category=ring" class="category-card">
+                    <span class="category-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 3 15 6.5 12 9 9 6.5"/>
+                            <circle cx="12" cy="14.5" r="5.5"/>
+                        </svg>
+                    </span>
+                    <span class="category-name">Rings</span>
+                    <span class="category-link-cue">10 Pieces &rarr;</span>
+                </a>
+
+                <a href="shop.html?category=band" class="category-card">
+                    <span class="category-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <ellipse cx="12" cy="12" rx="7.5" ry="7.5"/>
+                            <ellipse cx="12" cy="12" rx="4.5" ry="4.5"/>
+                        </svg>
+                    </span>
+                    <span class="category-name">Bands</span>
+                    <span class="category-link-cue">10 Pieces &rarr;</span>
+                </a>
+
+                <a href="shop.html?category=necklace" class="category-card">
+                    <span class="category-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M6 4c0 6.5 2.7 11 6 11s6-4.5 6-11"/>
+                            <circle cx="12" cy="18" r="2.2"/>
+                        </svg>
+                    </span>
+                    <span class="category-name">Necklaces</span>
+                    <span class="category-link-cue">10 Pieces &rarr;</span>
+                </a>
+
+                <a href="shop.html?category=earring" class="category-card">
+                    <span class="category-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M8 5a2 2 0 1 1 0 4v6"/>
+                            <circle cx="8" cy="17.5" r="2.5"/>
+                            <path d="M16 5a2 2 0 1 1 0 4v6"/>
+                            <circle cx="16" cy="17.5" r="2.5"/>
+                        </svg>
+                    </span>
+                    <span class="category-name">Earrings</span>
+                    <span class="category-link-cue">10 Pieces &rarr;</span>
+                </a>
+
+                <a href="shop.html?category=bracelet" class="category-card">
+                    <span class="category-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <ellipse cx="12" cy="12" rx="7.5" ry="5.5"/>
+                            <ellipse cx="12" cy="12" rx="4.8" ry="3.2"/>
+                        </svg>
+                    </span>
+                    <span class="category-name">Bracelets</span>
+                    <span class="category-link-cue">10 Pieces &rarr;</span>
+                </a>
+
+                <a href="shop.html?category=chain" class="category-card">
+                    <span class="category-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+                            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+                        </svg>
+                    </span>
+                    <span class="category-name">Chains</span>
+                    <span class="category-link-cue">10 Pieces &rarr;</span>
+                </a>
+
+                <a href="shop.html?category=pendant" class="category-card">
+                    <span class="category-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="3" x2="12" y2="8"/>
+                            <polygon points="12 8 17 14 12 20 7 14"/>
+                        </svg>
+                    </span>
+                    <span class="category-name">Pendants</span>
+                    <span class="category-link-cue">10 Pieces &rarr;</span>
+                </a>
+
+            </div>
+
+        </section>
+
+        <!-- Featured Jewellery Collection (Interactive Collection Tabs) -->
+        <section class="featured-collection" aria-label="Curated Featured Collection">
+
+            <div class="section-header">
+                <p class="eyebrow">Handpicked For You</p>
+                <h2>Our Beautiful Collection</h2>
+                <p class="section-subtitle">
+                    Switch between Best Sellers, New Arrivals, and Limited Edition highlights—click any piece to inspect full specifications or add to cart.
+                </p>
+            </div>
+
+            <div class="collection-tabs" id="homeCollectionTabs" role="tablist" aria-label="Filter homepage collection highlights">
+                <button type="button" class="filter-pill active" data-collection="BEST_SELLER" role="tab" aria-selected="true">Best Sellers</button>
+                <button type="button" class="filter-pill" data-collection="NEW_ARRIVAL" role="tab" aria-selected="false">New Arrivals</button>
+                <button type="button" class="filter-pill" data-collection="LIMITED_EDITION" role="tab" aria-selected="false">Limited Edition</button>
+            </div>
+
+            <p id="homeCollectionStatus" class="catalogue-search-hint">Loading highlighted pieces from the JewelWise collection...</p>
+
+            <div id="homeCollectionGrid" class="product-grid">
+                <!-- Populated dynamically via /api/products (gracefully falls back to curated samples if offline) -->
+            </div>
+
+            <div class="collection-footer">
+                <a href="shop.html" class="primary-button">
+                    View Full 70-Piece Catalogue
+                </a>
+                <a href="recommend.html" class="secondary-button">
+                    Get Personalised Picks
+                </a>
+            </div>
+
+        </section>
+
+        <!-- Recommendation Preview -->
+        <section class="recommend-section">
+
+            <div class="recommend-card">
+                <p class="eyebrow">Your Style, Your Choice</p>
+
+                <h2>Find Your Perfect Match</h2>
+
+                <p>
+                    Share your budget, preferred category, material, outfit, and type.
+                    JewelWise ranks pieces with honest trade-off explanations.
+                </p>
+
+                <a href="recommend.html" class="primary-button">
+                    Explore Recommendations
+                </a>
+            </div>
+
+        </section>
+
+        <!-- About Preview -->
+        <section class="about">
+
+            <div class="section-header">
+                <p class="eyebrow">The JewelWise Approach</p>
+                <h2>Why JewelWise?</h2>
+                <p class="section-subtitle">
+                    Jewellery shopping made clearer with thoughtful recommendations,
+                    tailored filtering, and transparent match scoring.
+                </p>
+            </div>
+
+            <div class="why-grid">
+                <div class="why-item">
+                    <h3>Tailored to Your Budget</h3>
+                    <p>Filter pieces comfortably within your price range or explore flexible stretch trade-offs transparently.</p>
+                </div>
+                <div class="why-item">
+                    <h3>Styled for Every Occasion</h3>
+                    <p>From minimal daily wear to festive ethnic silhouettes and western evening statements.</p>
+                </div>
+                <div class="why-item">
+                    <h3>Clear Match Reasons</h3>
+                    <p>See exactly why each piece suits your preferences—with transparent match scores and trade-offs.</p>
+                </div>
+            </div>
+
+            <a href="about.html" class="secondary-button">
+                Know More
+            </a>
+
+        </section>
+
+    </main>
+
+    <!-- Shared Product Details Modal -->
+    <div id="productDetailsModal" class="jw-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalProductName" hidden>
+        <div class="jw-modal-card">
+            <button type="button" id="modalCloseBtn" class="jw-modal-close" aria-label="Close product details">&times;</button>
+
+            <div class="jw-modal-header">
+                <div id="modalProductVisual" class="jw-modal-visual"></div>
+                <div class="jw-modal-title-group">
+                    <div class="jw-modal-badges">
+                        <span id="modalProductCategory" class="eyebrow">Category</span>
+                        <span id="modalCollectionBadge" class="collection-badge" hidden>Collection</span>
+                        <span id="modalAudienceBadge" class="audience-badge">Unisex</span>
+                    </div>
+                    <h2 id="modalProductName">Product Name</h2>
+                    <p class="jw-modal-id-line">Product ID: <span id="modalProductId">—</span></p>
+                    <p id="modalProductPrice" class="jw-modal-price">₹0</p>
+
+                    <div class="jw-modal-cart-bar">
+                        <div class="qty-stepper" aria-label="Select quantity">
+                            <button type="button" id="modalQtyMinus" class="qty-step-btn" aria-label="Decrease quantity">&minus;</button>
+                            <input type="number" id="modalQuantityInput" value="1" min="1" max="10" aria-label="Quantity">
+                            <button type="button" id="modalQtyPlus" class="qty-step-btn" aria-label="Increase quantity">+</button>
+                        </div>
+                        <button type="button" id="modalAddToCartBtn" class="primary-button modal-add-cart-btn">
+                            Add to Cart
+                        </button>
+                    </div>
+                    <p id="modalCartFeedback" class="jw-cart-feedback" role="status" hidden></p>
+                </div>
+            </div>
+
+            <p id="modalProductDescription" class="jw-modal-description"></p>
+
+            <div class="jw-modal-section">
+                <h3>Piece Specifications</h3>
+                <dl class="jw-spec-grid">
+                    <div class="jw-spec-row"><dt>Material</dt><dd id="modalSpecMaterial">—</dd></div>
+                    <div id="modalSpecPurityRow" class="jw-spec-row"><dt>Solid Gold Purity</dt><dd id="modalSpecPurity">—</dd></div>
+                    <div class="jw-spec-row"><dt>Design Details</dt><dd id="modalSpecDesign">—</dd></div>
+                    <div class="jw-spec-row"><dt>Dimensions</dt><dd id="modalSpecDimensions">—</dd></div>
+                    <div class="jw-spec-row"><dt>Illustrative Weight</dt><dd id="modalSpecWeight">—</dd></div>
+                    <div class="jw-spec-row"><dt>Finish</dt><dd id="modalSpecFinish">—</dd></div>
+                    <div class="jw-spec-row"><dt>Colour</dt><dd id="modalSpecColour">—</dd></div>
+                    <div class="jw-spec-row"><dt>Suitable Occasions</dt><dd id="modalSpecOccasion">—</dd></div>
+                    <div class="jw-spec-row"><dt>Outfit Pairings</dt><dd id="modalSpecOutfits">—</dd></div>
+                    <div class="jw-spec-row"><dt>Style Characteristics</dt><dd id="modalSpecStyle">—</dd></div>
+                    <div class="jw-spec-row"><dt>Care Instructions</dt><dd id="modalSpecCare">—</dd></div>
+                </dl>
+            </div>
+
+            <div id="modalRelatedSection" class="jw-modal-section jw-modal-related" hidden>
+                <h3>Related Pieces</h3>
+                <div id="modalRelatedGrid" class="jw-related-grid"></div>
+            </div>
+
+            <p id="modalDisclaimerText" class="jw-modal-disclaimer">
+                Illustrative academic demonstration data: dimensions, weights, purity labels, and prices in ₹ INR are fictional catalogue specifications created for academic decision-support evaluation, not verified manufacturer claims or live commercial inventory.
+            </p>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+
+        <h2>Jewel<span>Wise</span></h2>
+
+        <p>Find your style. Choose wisely.</p>
+
+        <nav class="footer-links" aria-label="Footer Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+            <a href="cart.html">Cart</a>
+        </nav>
+
+        <p>&copy; 2026 JewelWise. All rights reserved.</p>
+
+    </footer>
+
+    <script src="data.js"></script>
+    <script src="config.js"></script>
+    <script src="catalogue-api.js"></script>
+    <script src="script.js"></script>
+
+</body>
+</html>

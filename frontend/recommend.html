@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Find Your Jewellery | JewelWise</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <header class="navbar">
+
+        <a href="index.html" class="logo">
+            Jewel<span>Wise</span>
+        </a>
+
+        <nav aria-label="Primary Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html" aria-current="page">Find Jewellery</a>
+            <a href="about.html">About</a>
+        </nav>
+
+        <div class="nav-actions">
+            <button type="button" class="header-search-toggle" data-search-toggle aria-label="Open product search" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                <span>Search</span>
+            </button>
+            <form class="header-search-form" data-header-search-form action="shop.html" hidden>
+                <input type="search" name="q" placeholder="Search jewellery..." aria-label="Search jewellery products">
+                <button type="submit">Go</button>
+            </form>
+            <a href="cart.html" class="cart-button">
+                Cart <span id="cartCount">0</span>
+            </a>
+        </div>
+
+    </header>
+
+    <main>
+
+        <div class="page-back-bar">
+            <button type="button" class="back-button" data-action="go-back"><span aria-hidden="true">&larr;</span> Back</button>
+        </div>
+
+        <!-- Recommendation Heading -->
+        <section class="recommend-section">
+
+            <p class="eyebrow">PERSONALISED JEWELLERY FINDER</p>
+
+            <h1>Find Your Perfect Jewellery</h1>
+
+            <p>
+                Choose your preferences across budget, category, material, outfit, and type to see ranked jewellery matches with transparent trade-offs.
+            </p>
+
+            <div class="sample-disclaimer-banner" role="note">
+                <strong>Academic Demonstration Data:</strong>
+                Recommendations evaluate the current 70-product catalogue using transparent weights (Budget 30%, Category 25%, Material 20%, Outfit 15%, Type 10%). Specifications and prices are illustrative academic records, not confirmed live inventory.
+            </div>
+
+        </section>
+
+        <!-- Preference Form -->
+        <section class="about">
+
+            <h2>Your Jewellery Preferences</h2>
+
+            <div id="recSourceNotice" class="sample-disclaimer-banner" role="status" hidden></div>
+
+            <form id="recommendationForm" novalidate>
+
+                <!-- 1. Optional Budget -->
+                <div class="form-field form-field-full">
+                    <div class="field-label-row">
+                        <label for="budget">Maximum Budget in INR (Optional) <span class="weight-hint">Weight: 30%</span></label>
+                    </div>
+                    <input
+                        type="number"
+                        id="budget"
+                        name="budget"
+                        min="1"
+                        step="500"
+                        placeholder="Optional, e.g. 2500 (leave blank for any budget)">
+                </div>
+
+                <!-- 2. Jewellery Category -->
+                <div class="form-field">
+                    <div class="field-label-row">
+                        <label for="category">Jewellery Category <span class="weight-hint">25%</span></label>
+                    </div>
+                    <select id="category" name="category">
+                        <option value="any">Any Category</option>
+                        <option value="ring">Rings</option>
+                        <option value="band">Bands</option>
+                        <option value="necklace">Necklaces</option>
+                        <option value="earring">Earrings</option>
+                        <option value="bracelet">Bracelets</option>
+                        <option value="chain">Chains</option>
+                        <option value="pendant">Pendants</option>
+                    </select>
+                </div>
+
+                <!-- 3. Material -->
+                <div class="form-field">
+                    <div class="field-label-row">
+                        <label for="material">Material <span class="weight-hint">20%</span></label>
+                    </div>
+                    <select id="material" name="material">
+                        <option value="any">Any Material</option>
+                        <option value="gold">Gold</option>
+                        <option value="silver">Silver</option>
+                        <option value="platinum">Platinum</option>
+                        <option value="pearl">Pearl</option>
+                        <option value="diamond-stones">Diamond / Stones</option>
+                    </select>
+                </div>
+
+                <!-- 4. Outfit -->
+                <div class="form-field">
+                    <div class="field-label-row">
+                        <label for="outfit">Outfit <span class="weight-hint">15%</span></label>
+                    </div>
+                    <select id="outfit" name="outfit">
+                        <option value="any">Any Outfit</option>
+                        <option value="casual">Casual (Jeans &amp; Top)</option>
+                        <option value="ethnic">Ethnic Wear</option>
+                        <option value="party-western">Party Wear (Western)</option>
+                    </select>
+                </div>
+
+                <!-- 5. Type -->
+                <div class="form-field">
+                    <div class="field-label-row">
+                        <label for="type">Type <span class="weight-hint">10%</span></label>
+                    </div>
+                    <select id="type" name="type">
+                        <option value="any">Any Type</option>
+                        <option value="daily">Daily Wear</option>
+                        <option value="work">Professional / Work</option>
+                        <option value="traditional-festive">Traditional / Festive</option>
+                        <option value="partywear">Partywear</option>
+                    </select>
+                </div>
+
+                <div id="formError" class="form-error-banner" role="alert" hidden></div>
+
+                <div class="form-actions-row">
+                    <button type="submit" class="primary-button">
+                        Find My Perfect Match
+                    </button>
+                    <button type="button" id="resetPreferencesBtn" class="secondary-button">
+                        Reset to Any
+                    </button>
+                </div>
+
+            </form>
+
+            <!-- Recommendation Results -->
+            <div id="results" aria-live="polite"></div>
+
+        </section>
+
+        <!-- AI Outfit Matcher -->
+        <section class="ai-matcher">
+            <h2>✨ AI Outfit Matcher</h2>
+
+            <p>Upload your outfit photo and discover jewellery that matches your style!</p>
+
+            <div class="upload-options">
+
+                <label>
+                    📸 Take Outfit Photo
+                    <input type="file" id="cameraInput" accept="image/*" capture="environment">
+                </label>
+
+                <label>
+                    🖼️ Upload From Gallery
+                    <input type="file" id="galleryInput" accept="image/*">
+                </label>
+
+            </div>
+
+            <img id="previewImage" style="display:none;" alt="Outfit preview">
+
+            <button id="analyzeOutfitBtn" disabled>
+                ✨ Analyse My Outfit
+            </button>
+        </section>
+
+    </main>
+
+    <!-- Shared Product Details Modal -->
+    <div id="productDetailsModal" class="jw-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modalProductName" hidden>
+        <div class="jw-modal-card">
+            <button type="button" id="modalCloseBtn" class="jw-modal-close" aria-label="Close product details">&times;</button>
+
+            <div class="jw-modal-header">
+                <div id="modalProductVisual" class="jw-modal-visual"></div>
+                <div class="jw-modal-title-group">
+                    <div class="jw-modal-badges">
+                        <span id="modalProductCategory" class="eyebrow">Category</span>
+                        <span id="modalCollectionBadge" class="collection-badge" hidden>Collection</span>
+                        <span id="modalAudienceBadge" class="audience-badge">Unisex</span>
+                    </div>
+                    <h2 id="modalProductName">Product Name</h2>
+                    <p class="jw-modal-id-line">Product ID: <span id="modalProductId">—</span></p>
+                    <p id="modalProductPrice" class="jw-modal-price">₹0</p>
+
+                    <div class="jw-modal-cart-bar">
+                        <div class="qty-stepper" aria-label="Select quantity">
+                            <button type="button" id="modalQtyMinus" class="qty-step-btn" aria-label="Decrease quantity">&minus;</button>
+                            <input type="number" id="modalQuantityInput" value="1" min="1" max="10" aria-label="Quantity">
+                            <button type="button" id="modalQtyPlus" class="qty-step-btn" aria-label="Increase quantity">+</button>
+                        </div>
+                        <button type="button" id="modalAddToCartBtn" class="primary-button modal-add-cart-btn">
+                            Add to Cart
+                        </button>
+                    </div>
+                    <p id="modalCartFeedback" class="jw-cart-feedback" role="status" hidden></p>
+                </div>
+            </div>
+
+            <p id="modalProductDescription" class="jw-modal-description"></p>
+
+            <div class="jw-modal-section">
+                <h3>Piece Specifications</h3>
+                <dl class="jw-spec-grid">
+                    <div class="jw-spec-row"><dt>Material</dt><dd id="modalSpecMaterial">—</dd></div>
+                    <div id="modalSpecPurityRow" class="jw-spec-row"><dt>Solid Gold Purity</dt><dd id="modalSpecPurity">—</dd></div>
+                    <div class="jw-spec-row"><dt>Design Details</dt><dd id="modalSpecDesign">—</dd></div>
+                    <div class="jw-spec-row"><dt>Dimensions</dt><dd id="modalSpecDimensions">—</dd></div>
+                    <div class="jw-spec-row"><dt>Illustrative Weight</dt><dd id="modalSpecWeight">—</dd></div>
+                    <div class="jw-spec-row"><dt>Finish</dt><dd id="modalSpecFinish">—</dd></div>
+                    <div class="jw-spec-row"><dt>Colour</dt><dd id="modalSpecColour">—</dd></div>
+                    <div class="jw-spec-row"><dt>Suitable Occasions</dt><dd id="modalSpecOccasion">—</dd></div>
+                    <div class="jw-spec-row"><dt>Outfit Pairings</dt><dd id="modalSpecOutfits">—</dd></div>
+                    <div class="jw-spec-row"><dt>Style Characteristics</dt><dd id="modalSpecStyle">—</dd></div>
+                    <div class="jw-spec-row"><dt>Care Instructions</dt><dd id="modalSpecCare">—</dd></div>
+                </dl>
+            </div>
+
+            <div id="modalRelatedSection" class="jw-modal-section jw-modal-related" hidden>
+                <h3>Related Pieces</h3>
+                <div id="modalRelatedGrid" class="jw-related-grid"></div>
+            </div>
+
+            <p id="modalDisclaimerText" class="jw-modal-disclaimer">
+                Illustrative academic demonstration data: dimensions, weights, purity labels, and prices in ₹ INR are fictional catalogue specifications created for academic decision-support evaluation, not verified manufacturer claims or live commercial inventory.
+            </p>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+
+        <h2>Jewel<span>Wise</span></h2>
+
+        <p>Find your style. Choose wisely.</p>
+
+        <nav class="footer-links" aria-label="Footer Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+            <a href="cart.html">Cart</a>
+        </nav>
+
+        <p>&copy; 2026 JewelWise. All rights reserved.</p>
+
+    </footer>
+
+    <script src="data.js"></script>
+    <script src="recommendation-engine.js"></script>
+    <script src="config.js"></script>
+    <script src="catalogue-api.js"></script>
+    <script src="script.js"></script>
+
+</body>
+</html>
