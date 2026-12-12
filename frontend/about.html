@@ -6,10 +6,14 @@
 
     <title>About Us | JewelWise</title>
 
+    <meta name="description" content="Learn about JewelWise's story, mission, and transparent recommendation approach for personalised jewellery discovery.">
+
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
+
+    <a href="#mainContent" class="skip-link">Skip to main content</a>
 
     <!-- Navigation -->
     <header class="navbar">
@@ -18,11 +22,11 @@
             Jewel<span>Wise</span>
         </a>
 
-        <nav>
+        <nav aria-label="Primary Navigation">
             <a href="index.html">Home</a>
             <a href="shop.html">Shop</a>
             <a href="recommend.html">Find Jewellery</a>
-            <a href="about.html">About</a>
+            <a href="about.html" aria-current="page">About</a>
         </nav>
 
         <div class="nav-actions">
@@ -41,7 +45,7 @@
 
     </header>
 
-    <main>
+    <main id="mainContent" tabindex="-1">
 
         <div class="page-back-bar">
             <button type="button" class="back-button" data-action="go-back">
@@ -52,72 +56,71 @@
         <!-- About Heading -->
         <section class="recommend-section">
 
-            <p class="eyebrow">GET TO KNOW US</p>
+            <div class="section-header">
+                <p class="eyebrow">GET TO KNOW US</p>
 
-            <h1>About JewelWise</h1>
+                <h1>About JewelWise</h1>
 
-            <p>
-                Your jewellery journey deserves a smarter choice.
-            </p>
+                <p class="section-subtitle">
+                    Your jewellery journey deserves a smarter choice.
+                </p>
+            </div>
 
         </section>
 
-        <!-- Our Story -->
+        <!-- Our Story & Mission -->
         <section class="about">
 
-            <h2>Our Story</h2>
+            <div class="section-header">
+                <p class="eyebrow">OUR PURPOSE</p>
+                <h2>Our Story</h2>
+                <p class="section-subtitle">
+                    JewelWise is designed to make jewellery shopping simple, personalised, and transparent.
+                </p>
+            </div>
 
             <p>
-                JewelWise is designed to make jewellery shopping
-                simple, personalised and enjoyable.
+                We understand that choosing jewellery can feel overwhelming when there are so many designs,
+                materials, purity distinctions, and price points to compare at once.
             </p>
 
             <p>
-                We understand that choosing jewellery can be
-                difficult when there are so many designs,
-                materials and price options.
+                That is why JewelWise helps shoppers discover pieces based on their budget, category,
+                preferred material, outfit pairing, and occasion type.
             </p>
 
-            <p>
-                That's why JewelWise helps customers discover
-                jewellery based on their budget, category,
-                preferred material, outfit and type.
-            </p>
+            <div class="why-grid">
+                <article class="why-item">
+                    <h3>Our Mission</h3>
+                    <p>
+                        To make jewellery selection clearer through thoughtful recommendations, honest material labelling,
+                        and side-by-side comparison.
+                    </p>
+                </article>
+                <article class="why-item">
+                    <h3>Transparent Reasoning</h3>
+                    <p>
+                        Unlike ordinary shopping websites, JewelWise explains why each piece is recommended using
+                        explicit matching criteria and trade-offs.
+                    </p>
+                </article>
+                <article class="why-item">
+                    <h3>Helpful Alternatives</h3>
+                    <p>
+                        When an exact match is unavailable, customers can see close alternatives with match percentages
+                        and understand every compromise before deciding.
+                    </p>
+                </article>
+            </div>
 
-        </section>
-
-        <!-- Our Mission -->
-        <section class="about">
-
-            <h2>Our Mission</h2>
-
-            <p>
-                Our mission is to make jewellery selection easier
-                through intelligent recommendations and
-                transparent product comparisons.
-            </p>
-
-        </section>
-
-        <!-- Special Feature -->
-        <section class="recommend-section">
-
-            <h2>What Makes JewelWise Special?</h2>
-
-            <p>
-                Unlike ordinary shopping websites, JewelWise
-                explains why a product is recommended.
-            </p>
-
-            <p>
-                Customers can understand matching preferences,
-                see match percentages and explore alternatives
-                when an exact match is unavailable.
-            </p>
-
-            <a href="recommend.html" class="primary-button">
-                Try JewelWise
-            </a>
+            <div class="collection-footer">
+                <a href="recommend.html" class="primary-button">
+                    Try Preference Finder
+                </a>
+                <a href="shop.html" class="secondary-button">
+                    Browse Full Catalogue
+                </a>
+            </div>
 
         </section>
 
@@ -126,14 +129,24 @@
     <!-- Footer -->
     <footer>
 
-        <h2>JewelWise</h2>
+        <h2>Jewel<span>Wise</span></h2>
 
         <p>Find your style. Choose wisely.</p>
 
-        <p>© 2026 JewelWise. All rights reserved.</p>
+        <nav class="footer-links" aria-label="Footer Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+            <a href="cart.html">Cart</a>
+        </nav>
+
+        <p>&copy; 2026 JewelWise. All rights reserved.</p>
 
     </footer>
 
+    <script src="config.js"></script>
+    <script src="catalogue-api.js"></script>
     <script src="script.js"></script>
 
 </body>

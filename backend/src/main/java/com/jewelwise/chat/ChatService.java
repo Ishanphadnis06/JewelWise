@@ -1,331 +1,754 @@
 package com.jewelwise.chat;
 
+import com.jewelwise.chat.ChatCatalogueService.ChatIntent;
+import com.jewelwise.chat.ChatCatalogueService.ScoredProduct;
 import com.jewelwise.product.ProductRepository;
 import com.jewelwise.product.ProductResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
-import java.text.NumberFormat;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 public class ChatService {
 
-    private static final Pattern UNDER_PRICE_PATTERN = Pattern.compile("(?:under|below|less than|max|budget|within|upto|up to)\\s*(?:rs\\.?|inr|₹)?\\s*(\\d+(?:,\\d+)*)");
-    private static final Pattern OVER_PRICE_PATTERN = Pattern.compile("(?:above|over|more than|min|at least)\\s*(?:rs\\.?|inr|₹)?\\s*(\\d+(?:,\\d+)*)");
-    private static final Pattern PRODUCT_ID_PATTERN = Pattern.compile("\\b(RIN|BAN|NEC|EAR|BRA|CHA|PEN)-(\\d{3})\\b", Pattern.CASE_INSENSITIVE);
-
     private final ProductRepository products;
+    private final ChatCatalogueService catalogueService;
+    private final GeminiService geminiService;
+    private final GeminiConfig geminiConfig;
+
+    @Autowired
+    public ChatService(
+            ProductRepository products,
+            ChatCatalogueService catalogueService,
+            GeminiService geminiService,
+            GeminiConfig geminiConfig
+    ) {
+        this.products = products;
+        this.catalogueService = catalogueService;
+        this.geminiService = geminiService;
+        this.geminiConfig = geminiConfig;
+    }
 
     public ChatService(ProductRepository products) {
         this.products = products;
+        this.catalogueService = new ChatCatalogueService(products);
+        this.geminiConfig = new GeminiConfig("", GeminiConfig.DEFAULT_MODEL);
+        this.geminiService = new GeminiService(this.geminiConfig);
     }
 
     public ChatResponse respond(String rawMessage) {
-        String msg = rawMessage == null ? "" : rawMessage.trim();
-        String lower = msg.toLowerCase(Locale.ROOT);
+        return respond(new ChatRequest(rawMessage, List.of()));
+    }
 
-        // 1. Direct Product ID lookup
-        Matcher idMatcher = PRODUCT_ID_PATTERN.matcher(msg);
-        if (idMatcher.find()) {
-            String pid = idMatcher.group(0).toUpperCase(Locale.ROOT);
-            Optional<ProductResponse> found = products.findById(pid);
-            if (found.isPresent()) {
-                ProductResponse p = found.get();
+    public ChatResponse respond(ChatRequest request) {
+        String msg = (request == null || request.message() == null) ? "" : request.message().trim();
+        if (msg.isBlank()) {
+            throw new IllegalArgumentException("Please enter a message.");
+        }
+
+        List<ChatHistoryMessage> sanitizedHistory = sanitizeHistory(
+                request.history(),
+                geminiConfig.getMaxHistoryMessages()
+        );
+
+        ChatCatalogueService.CatalogueContext ctx = catalogueService.buildContext(
+                msg,
+                sanitizedHistory,
+                geminiConfig.getMaxCatalogueCandidates()
+        );
+
+        GeminiService.GeminiResult geminiResult = geminiService.generateConsultation(msg, sanitizedHistory, ctx);
+        if (geminiResult.isSuccess()) {
+            return buildGeminiChatResponse(ctx, geminiResult);
+        }
+
+        return buildFallbackResponse(msg, ctx, geminiResult);
+    }
+
+    private List<ChatHistoryMessage> sanitizeHistory(List<ChatHistoryMessage> rawHistory, int maxTurns) {
+        if (rawHistory == null || rawHistory.isEmpty()) return List.of();
+        List<ChatHistoryMessage> valid = new ArrayList<>();
+        for (ChatHistoryMessage turn : rawHistory) {
+            if (turn != null && turn.isValidTurn()) {
+                valid.add(new ChatHistoryMessage(turn.normalizedRole(), turn.sanitizedContent()));
+            }
+        }
+        if (valid.size() <= maxTurns) return List.copyOf(valid);
+        return List.copyOf(valid.subList(valid.size() - maxTurns, valid.size()));
+    }
+
+    private ChatResponse buildGeminiChatResponse(
+            ChatCatalogueService.CatalogueContext ctx,
+            GeminiService.GeminiResult geminiResult
+    ) {
+        GeminiService.StructuredChatOutput output = geminiResult.output();
+        ChatCatalogueService.ExtractedPreferences prefs = ctx.preferences();
+        List<ProductResponse> hydratedSuggestions = new ArrayList<>();
+        List<ChatResponse.RecommendedItem> recommendedItems = new ArrayList<>();
+        Set<String> seenIds = new HashSet<>();
+
+        for (String rawId : output.selectedProductIds()) {
+            if (hydratedSuggestions.size() >= 4) break;
+            String normalizedId = rawId == null ? "" : rawId.trim().toUpperCase(Locale.ROOT);
+            if (normalizedId.isEmpty() || !seenIds.add(normalizedId)) continue;
+
+            ScoredProduct sp = ctx.allProductsById().get(normalizedId);
+            if (sp != null) {
+                ProductResponse p = sp.product();
+                hydratedSuggestions.add(p);
+                String geminiReason = output.productReasons().get(normalizedId);
+                String reason = (geminiReason != null && !geminiReason.isBlank()) ? geminiReason : sp.rationale();
+                // For general comparisons or non-discovery chats, never attach a fake "100% Exact Match" score badge
+                Double score = prefs.isComparisonIntent() ? null : sp.matchScore();
+                String tier = prefs.isComparisonIntent() ? "comparison" : sp.matchTier();
+                String tierLabel = prefs.isComparisonIntent() ? "Comparison Example" : sp.tierLabel();
+                recommendedItems.add(new ChatResponse.RecommendedItem(
+                        p,
+                        score,
+                        tier,
+                        tierLabel,
+                        reason,
+                        prefs.isComparisonIntent() ? null : sp.tradeoffNote(),
+                        sp.materialIntegrityNote()
+                ));
+            }
+        }
+
+        // Only auto-hydrate top scored candidates if Gemini attempted IDs during PRODUCT_DISCOVERY and all were invalid
+        if (hydratedSuggestions.isEmpty()
+                && !output.selectedProductIds().isEmpty()
+                && prefs.intent() == ChatIntent.PRODUCT_DISCOVERY
+                && !ctx.topCandidates().isEmpty()) {
+            for (ScoredProduct sp : ctx.topCandidates().stream().limit(3).toList()) {
+                hydratedSuggestions.add(sp.product());
+                recommendedItems.add(toRecommendedItem(sp));
+            }
+        }
+
+        List<ChatResponse.QuickLink> quickLinks = buildQuickLinks(prefs, hydratedSuggestions);
+        List<String> followUps = !output.followUpPrompts().isEmpty()
+                ? output.followUpPrompts()
+                : defaultFollowUps(prefs, hydratedSuggestions);
+
+        return new ChatResponse(
+                output.reply(),
+                hydratedSuggestions,
+                quickLinks,
+                "gemini",
+                geminiResult.modelUsed(),
+                recommendedItems,
+                output.tradeoffSummary(),
+                followUps,
+                null
+        );
+    }
+
+    private ChatResponse buildFallbackResponse(
+            String msg,
+            ChatCatalogueService.CatalogueContext ctx,
+            GeminiService.GeminiResult geminiResult
+    ) {
+        String lower = msg.toLowerCase(Locale.ROOT);
+        ChatCatalogueService.ExtractedPreferences prefs = ctx.preferences();
+        String safeNotice = geminiResult.status() == GeminiService.Status.NOT_CONFIGURED
+                ? "Instant catalogue assistant active (structured guide — not generated by live Gemini AI)."
+                : geminiResult.userSafeNotice();
+
+        // 1. Explicit comparison intent MUST be handled before any single-material search
+        if (prefs.isComparisonIntent()) {
+            return buildComparisonFallbackResponse(msg, ctx, safeNotice);
+        }
+
+        // 2. Direct Product ID lookup (when not comparing IDs)
+        if (!prefs.explicitProductIds().isEmpty()) {
+            String pid = prefs.explicitProductIds().get(0);
+            ScoredProduct sp = ctx.allProductsById().get(pid.toUpperCase(Locale.ROOT));
+            if (sp != null) {
+                ProductResponse p = sp.product();
                 return new ChatResponse(
-                        formatProductSummary(p),
+                        formatProductSummary(p, sp.materialIntegrityNote()),
                         List.of(p),
                         List.of(
-                                new ChatResponse.QuickLink("Browse " + p.category(), "shop.html?category=" + p.category()),
+                                new ChatResponse.QuickLink("Browse " + p.category(), "shop.html?category=" + encode(p.category())),
                                 new ChatResponse.QuickLink("Compare in Finder", "recommend.html")
-                        )
+                        ),
+                        "fallback",
+                        "catalogue-fallback",
+                        List.of(toRecommendedItem(sp)),
+                        null,
+                        List.of("Find similar " + p.category().toLowerCase(Locale.ROOT), "Does " + p.id() + " qualify for free delivery?"),
+                        safeNotice
                 );
             }
         }
 
-        // 2. Greeting / Help
-        if (lower.matches("^(hi|hello|hey|namaste|good morning|good evening|help|start).*") && lower.length() < 32) {
+        // 3. Greeting / Help
+        if (lower.matches("^(hi|hello|hey|namaste|good morning|good evening|help|start).*") && lower.length() < 34) {
             return new ChatResponse(
-                    "Hello! I am the JewelWise Jewellery Assistant. I can search our 70-piece catalogue, check real prices in INR, explain materials (Gold, Silver, Platinum, Pearl, Diamond/Stones), or help you understand recommendation trade-offs. Try asking: \"Show gold rings under ₹15,000\" or \"Tell me about platinum vs silver\".",
+                    "Hello! I am the JewelWise Jewellery Assistant. I can search our 70-piece catalogue, compare metals honestly (Silver vs. Platinum, Solid Gold vs. Gold-Plated), check real prices in INR, or explain recommendation trade-offs. Try asking: \"Compare silver and platinum jewellery\" or \"Gold rings under ₹15,000\".",
                     List.of(),
                     List.of(
                             new ChatResponse.QuickLink("Browse All 70 Pieces", "shop.html"),
                             new ChatResponse.QuickLink("Find My Jewellery", "recommend.html")
-                    )
+                    ),
+                    "fallback",
+                    "catalogue-fallback",
+                    List.of(),
+                    null,
+                    List.of("Compare silver and platinum jewellery", "Solid gold vs gold-plated?", "Gold rings under ₹15,000"),
+                    safeNotice
             );
         }
 
-        // 3. Trade-off / Recommendation methodology questions
-        if (containsAny(lower, "trade-off", "trade-offs", "tradeoff", "tradeoffs", "trade off", "trade offs", "recommend", "how does jewelwise work", "scoring", "match score", "exact match", "alternative")) {
-            if (!hasCatalogueFilterSignal(lower)) {
-                return new ChatResponse(
-                        "JewelWise evaluates every piece across 5 weighted criteria: Budget (30%), Category (25%), Material (20%), Outfit (15%), and Usage Type (10%).\n" +
-                        "• Exact Match (100%): satisfies all active preferences.\n" +
-                        "• Close Match (70–99%): meets most criteria with minor compromises (e.g., slight budget stretch or related category like Ring ↔ Band).\n" +
-                        "• Alternative (<70%): stays visible so you can compare trade-offs honestly instead of seeing zero results. You can also mark criteria as Essential in Find Jewellery.",
-                        List.of(),
-                        List.of(new ChatResponse.QuickLink("Open Preference Finder", "recommend.html"))
-                );
-            }
+        // 4. Trade-off / Recommendation methodology questions
+        if (catalogueService.containsAny(lower, "trade-off", "trade-offs", "tradeoff", "tradeoffs", "trade off", "trade offs", "how does jewelwise work", "scoring", "match score")) {
+            return new ChatResponse(
+                    "JewelWise evaluates every piece across 5 weighted criteria: Budget (30%), Category (25%), Material (20%), Outfit (15%), and Usage Type (10%).\n"
+                            + "• Exact Match (100%): satisfies all active preferences.\n"
+                            + "• Close Match (70–99%): meets most criteria with minor compromises (e.g., slight budget stretch or related category like Ring ↔ Band).\n"
+                            + "• Alternative (<70%): stays visible so you can compare trade-offs honestly instead of seeing zero results. You can also mark criteria as Essential in Find Jewellery.",
+                    List.of(),
+                    List.of(new ChatResponse.QuickLink("Open Preference Finder", "recommend.html")),
+                    "fallback",
+                    "catalogue-fallback",
+                    List.of(),
+                    "Budget carries the highest weight (30%), followed by Category (25%) and Material (20%).",
+                    List.of("Gold rings under ₹15,000", "Office earrings under ₹2,000"),
+                    safeNotice
+            );
         }
 
-        // 4. Delivery / Cart / Payment questions
-        if (containsAny(lower, "delivery", "shipping", "cod", "cash on delivery", "payment", "pay")) {
+        // 5. Delivery / Cart / Payment questions
+        if (catalogueService.containsAny(lower, "delivery", "shipping", "cod", "cash on delivery", "payment", "pay")) {
             return new ChatResponse(
                     "JewelWise offers free insured delivery on orders of ₹2,000 or more (₹99 standard delivery below ₹2,000). At checkout, you can test our simulated academic payment flow with UPI, Card, NetBanking, or Cash on Delivery—no real financial transaction occurs.",
                     List.of(),
                     List.of(
                             new ChatResponse.QuickLink("View Cart", "cart.html"),
                             new ChatResponse.QuickLink("Browse Catalogue", "shop.html")
-                    )
+                    ),
+                    "fallback",
+                    "catalogue-fallback",
+                    List.of(),
+                    null,
+                    List.of("Show pieces above ₹2,000", "Gift necklaces under ₹3,000"),
+                    safeNotice
             );
         }
 
-        // 5. Material knowledge questions (when not specifically asking to list/buy products)
-        String detectedMaterial = detectMaterial(lower);
-        if (detectedMaterial != null && containsAny(lower, "care", "clean", "difference", "vs", "tarnish", "what is", "about", "explain", "durable", "daily")) {
-            List<ProductResponse> matSamples = products.search(null, detectCategory(lower), detectedMaterial, null, null, null, null, null, "price_asc")
-                    .stream().limit(3).toList();
+        // 6. Single-material care / overview question (not product search, not comparison)
+        if (prefs.intent() == ChatIntent.GENERAL_CONVERSATION && !prefs.materialsMentioned().isEmpty()) {
+            String curMaterial = prefs.materialsMentioned().get(0);
             return new ChatResponse(
-                    explainMaterial(detectedMaterial) + "\n\nHere are a few " + detectedMaterial + " pieces from our catalogue:",
-                    matSamples,
+                    explainMaterialOverview(curMaterial),
+                    List.of(),
                     List.of(
-                            new ChatResponse.QuickLink("Filter " + detectedMaterial + " in Shop", "shop.html?q=" + encode(detectedMaterial)),
+                            new ChatResponse.QuickLink("Browse " + curMaterial + " in Shop", "shop.html?q=" + encode(curMaterial)),
                             new ChatResponse.QuickLink("Match by Preferences", "recommend.html")
-                    )
+                    ),
+                    "fallback",
+                    "catalogue-fallback",
+                    List.of(),
+                    null,
+                    List.of("Compare " + curMaterial.toLowerCase(Locale.ROOT) + " and gold", "Show " + curMaterial.toLowerCase(Locale.ROOT) + " rings"),
+                    safeNotice
             );
         }
 
-        // 6. Categories overview
-        if (containsAny(lower, "categories", "what do you sell", "what types", "catalogue", "how many products") && detectCategory(lower) == null && detectedMaterial == null) {
+        // 7. Categories overview
+        if (catalogueService.containsAny(lower, "categories", "what do you sell", "what types", "catalogue", "how many products")
+                && prefs.category() == null && prefs.material() == null) {
             return new ChatResponse(
-                    "Our database catalogue has exactly 70 pieces—10 items in each of 7 categories: Rings, Bands, Necklaces, Earrings, Bracelets, Chains, and Pendants. Prices range from ₹499 to ₹40,361.",
+                    "Our database catalogue has exactly 70 pieces—10 items in each of 7 categories: Rings, Bands, Necklaces, Earrings, Bracelets, Chains, and Pendants. Prices range from ₹"
+                            + ctx.metadata().getOrDefault("minPrice", 499) + " to ₹"
+                            + ctx.metadata().getOrDefault("maxPrice", 40361) + ".",
                     List.of(),
                     List.of(
                             new ChatResponse.QuickLink("Rings", "shop.html?category=ring"),
                             new ChatResponse.QuickLink("Necklaces", "shop.html?category=necklace"),
                             new ChatResponse.QuickLink("Earrings", "shop.html?category=earring"),
                             new ChatResponse.QuickLink("Bracelets", "shop.html?category=bracelet")
-                    )
+                    ),
+                    "fallback",
+                    "catalogue-fallback",
+                    List.of(),
+                    null,
+                    List.of("Show bestselling pendants", "Show earrings under ₹1,500"),
+                    safeNotice
             );
         }
 
-        // 7. Extract structured filters from user query and search real MySQL catalogue
-        String category = detectCategory(lower);
-        String material = detectedMaterial;
-        String outfit = detectOutfit(lower);
-        String type = detectType(lower);
-        String audience = detectAudience(lower);
-        BigDecimal maxBudget = extractPrice(UNDER_PRICE_PATTERN, lower);
-        BigDecimal minBudget = extractPrice(OVER_PRICE_PATTERN, lower);
-
-        // Standalone price-only mention like "₹1500" or "15000" if combined with "price" or "budget"
-        if (maxBudget == null && containsAny(lower, "budget", "under", "cheap", "affordable", "lowest")) {
-            if (containsAny(lower, "cheap", "affordable", "lowest", "budget-friendly")) {
-                maxBudget = new BigDecimal("2000");
+        // 8. Query real MySQL catalogue with exact discovery filters first
+        List<ProductResponse> strictMatches = List.of();
+        if (prefs.hasActiveScoringCriteria() || prefs.audience() != null || prefs.minBudget() != null) {
+            String sort = prefs.luxuryRequested() ? "price_desc" : "price_asc";
+            strictMatches = products.search(
+                    null,
+                    prefs.category(),
+                    prefs.material(),
+                    prefs.outfit(),
+                    prefs.type(),
+                    prefs.audience(),
+                    prefs.minBudget(),
+                    prefs.maxBudget(),
+                    sort
+            );
+            if (prefs.solidGoldRequested() && !strictMatches.isEmpty()) {
+                strictMatches = strictMatches.stream().filter(catalogueService::isSolidGold).toList();
             }
         }
 
-        String sort = containsAny(lower, "expensive", "highest", "luxury", "premium") ? "price_desc" : "price_asc";
-
-        // First try structured filter query if any structured criteria matched
-        List<ProductResponse> matches = List.of();
-        if (category != null || material != null || outfit != null || type != null || audience != null || maxBudget != null || minBudget != null) {
-            matches = products.search(null, category, material, outfit, type, audience, minBudget, maxBudget, sort);
-        }
-
-        // Also check direct product name / keyword search if no structured matches or if user asked about a specific name
-        if (matches.isEmpty()) {
-            String keyword = extractKeyword(lower);
-            if (!keyword.isBlank()) {
-                matches = products.search(keyword, null, null, null, null, null, minBudget, maxBudget, sort);
-            }
-        }
-
-        // Check individual meaningful words if still empty (e.g., "how much is shamsi ring")
-        if (matches.isEmpty()) {
-            List<ProductResponse> all = products.search(null, null, null, null, null, null, null, null, "name_asc");
-            List<String> tokens = Arrays.stream(lower.replaceAll("[^a-z0-9 ]", " ").split("\\s+"))
-                    .filter(t -> t.length() >= 4 && !STOP_WORDS.contains(t))
+        if (!strictMatches.isEmpty()) {
+            List<ProductResponse> top = strictMatches.stream().limit(4).toList();
+            List<ChatResponse.RecommendedItem> recItems = top.stream()
+                    .map(p -> toRecommendedItem(catalogueService.evaluateProduct(prefs, p)))
                     .toList();
-            if (!tokens.isEmpty()) {
-                matches = all.stream()
-                        .filter(p -> {
-                            String hay = (p.name() + " " + p.category() + " " + p.finish() + " " + p.description() + " " + String.join(" ", p.materials())).toLowerCase(Locale.ROOT);
-                            return tokens.stream().anyMatch(hay::contains);
-                        })
-                        .limit(5)
-                        .toList();
-            }
-        }
 
-        if (!matches.isEmpty()) {
-            List<ProductResponse> top = matches.stream().limit(4).toList();
             StringBuilder reply = new StringBuilder();
-            if (matches.size() == 1) {
-                reply.append(formatProductSummary(matches.get(0)));
+            if (strictMatches.size() == 1) {
+                ScoredProduct sp = catalogueService.evaluateProduct(prefs, strictMatches.get(0));
+                reply.append(formatProductSummary(strictMatches.get(0), sp.materialIntegrityNote()));
             } else {
-                reply.append("I found ").append(matches.size()).append(" matching piece");
-                if (matches.size() > 1) reply.append("s");
-                reply.append(" in the JewelWise database");
-                if (maxBudget != null) {
-                    reply.append(" within ₹").append(formatInr(maxBudget));
+                reply.append("I found ").append(strictMatches.size()).append(" matching piece")
+                        .append(strictMatches.size() > 1 ? "s" : "")
+                        .append(" in the JewelWise catalogue");
+                if (prefs.maxBudget() != null) {
+                    reply.append(" within ₹").append(catalogueService.formatInr(prefs.maxBudget()));
                 }
-                reply.append(". Here ").append(top.size() == 1 ? "is the top option" : "are the top " + top.size() + " options").append(":");
+                reply.append(". Here ").append(top.size() == 1 ? "is the top match" : "are the top " + top.size() + " matches").append(":");
             }
 
-            List<ChatResponse.QuickLink> links = new ArrayList<>();
-            if (category != null) {
-                links.add(new ChatResponse.QuickLink("View All " + category, "shop.html?category=" + encode(category)));
-            } else {
-                links.add(new ChatResponse.QuickLink("Open Full Shop", "shop.html"));
-            }
-            links.add(new ChatResponse.QuickLink("Get Trade-off Analysis", "recommend.html"));
-            return new ChatResponse(reply.toString(), top, links);
+            return new ChatResponse(
+                    reply.toString(),
+                    top,
+                    buildQuickLinks(prefs, top),
+                    "fallback",
+                    "catalogue-fallback",
+                    recItems,
+                    null,
+                    defaultFollowUps(prefs, top),
+                    safeNotice
+            );
         }
 
-        // If structured query returned 0 (e.g. "platinum earrings" or "rings under 500"), give honest trade-off guidance!
-        if (category != null || material != null || maxBudget != null) {
-            List<ProductResponse> fallback = products.search(null, category, null, null, null, null, null, null, "price_asc")
-                    .stream().limit(3).toList();
-            if (fallback.isEmpty() && material != null) {
-                fallback = products.search(null, null, material, null, null, null, null, null, "price_asc")
-                        .stream().limit(3).toList();
-            }
-            String advice = "No exact database match satisfied all of those constraints simultaneously. " +
-                    "In JewelWise's Find Jewellery tool, you can relax one criterion (like budget or material) to see ranked Close Matches and honest trade-offs. " +
-                    (fallback.isEmpty() ? "" : "Here are the closest catalogue alternatives:");
+        // 9. Scored trade-off alternatives
+        List<ScoredProduct> ranked = ctx.topCandidates().stream().limit(3).toList();
+        if (prefs.hasActiveScoringCriteria() && !ranked.isEmpty()) {
+            List<ProductResponse> rankedProducts = ranked.stream().map(ScoredProduct::product).toList();
+            List<ChatResponse.RecommendedItem> recItems = ranked.stream().map(this::toRecommendedItem).toList();
+            String tradeoffLead = ranked.stream()
+                    .map(ScoredProduct::tradeoffNote)
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .orElse("Minor compromise on one preference criterion.");
+
+            String advice = "No single piece satisfied every constraint simultaneously, so I ranked the closest options using JewelWise's weighted scoring (Budget 30%, Category 25%, Material 20%, Outfit 15%, Type 10%). "
+                    + "Key trade-off: " + tradeoffLead;
+
             return new ChatResponse(
                     advice,
-                    fallback,
-                    List.of(new ChatResponse.QuickLink("Compare Alternatives in Finder", "recommend.html"))
+                    rankedProducts,
+                    List.of(new ChatResponse.QuickLink("Compare Alternatives in Finder", "recommend.html")),
+                    "fallback",
+                    "catalogue-fallback",
+                    recItems,
+                    tradeoffLead,
+                    List.of("Show under a higher budget", "Any silver alternatives?"),
+                    safeNotice
             );
+        }
+
+        // 10. Keyword fallback across product names / descriptions (only for PRODUCT_DISCOVERY)
+        if (prefs.intent() == ChatIntent.PRODUCT_DISCOVERY && !prefs.searchTokens().isEmpty()) {
+            List<ProductResponse> keywordMatches = new ArrayList<>();
+            for (ScoredProduct sp : ctx.topCandidates()) {
+                ProductResponse p = sp.product();
+                String hay = (p.name() + " " + p.category() + " " + p.finish() + " " + p.description()).toLowerCase(Locale.ROOT);
+                if (prefs.searchTokens().stream().anyMatch(hay::contains)) {
+                    keywordMatches.add(p);
+                }
+                if (keywordMatches.size() >= 3) break;
+            }
+            if (!keywordMatches.isEmpty()) {
+                List<ChatResponse.RecommendedItem> recItems = keywordMatches.stream()
+                        .map(p -> toRecommendedItem(catalogueService.evaluateProduct(prefs, p)))
+                        .toList();
+                return new ChatResponse(
+                        "Here are the closest pieces from our 70-item JewelWise catalogue matching your request:",
+                        keywordMatches,
+                        buildQuickLinks(prefs, keywordMatches),
+                        "fallback",
+                        "catalogue-fallback",
+                        recItems,
+                        null,
+                        defaultFollowUps(prefs, keywordMatches),
+                        safeNotice
+                );
+            }
         }
 
         return new ChatResponse(
-                "I couldn't match a specific product from that message, and I never invent items outside our 70-piece catalogue. Try asking for a category (Rings, Bands, Necklaces, Earrings, Bracelets, Chains, Pendants), a material (Gold, Silver, Platinum, Pearl, Diamond/Stones), or a budget like \"earrings under 1500\".",
+                "I couldn't pinpoint an exact product for that question, and I never invent catalogue items. You can ask me to compare metals (e.g., \"Compare silver and platinum jewellery\"), explain care or delivery policy, or filter by category and budget like \"Silver earrings under ₹1,500\".",
                 List.of(),
                 List.of(
                         new ChatResponse.QuickLink("Browse All 70 Products", "shop.html"),
                         new ChatResponse.QuickLink("Find Jewellery", "recommend.html")
-                )
+                ),
+                "fallback",
+                "catalogue-fallback",
+                List.of(),
+                null,
+                List.of("Compare silver and platinum jewellery", "Solid gold vs gold-plated?", "Gold rings under ₹15,000"),
+                safeNotice
         );
     }
 
-    private String formatProductSummary(ProductResponse p) {
+    private ChatResponse buildComparisonFallbackResponse(
+            String msg,
+            ChatCatalogueService.CatalogueContext ctx,
+            String safeNotice
+    ) {
+        ChatCatalogueService.ExtractedPreferences prefs = ctx.preferences();
+        List<String> subjects = prefs.comparisonSubjects();
+        List<ScoredProduct> allEvaluated = new ArrayList<>(ctx.allProductsById().values());
+
+        // Handle explicit two-product ID comparison (e.g., RIN-001 vs RIN-002)
+        if (prefs.explicitProductIds().size() >= 2) {
+            ScoredProduct first = ctx.allProductsById().get(prefs.explicitProductIds().get(0));
+            ScoredProduct second = ctx.allProductsById().get(prefs.explicitProductIds().get(1));
+            if (first != null && second != null) {
+                ProductResponse p1 = first.product();
+                ProductResponse p2 = second.product();
+                String reply = String.format(
+                        "Here is a direct comparison between **%s (%s)** and **%s (%s)** using live JewelWise catalogue records:\n"
+                                + "• Price & Category: %s is ₹%s (%s), whereas %s is ₹%s (%s).\n"
+                                + "• Material & Construction: %s — %s | %s — %s.\n"
+                                + "• Styling & Occasions: %s suits %s; %s suits %s.\n"
+                                + "• Note: Weight, dimensions, and purity notes are illustrative specifications from the JewelWise catalogue.",
+                        p1.name(), p1.id(), p2.name(), p2.id(),
+                        p1.name(), catalogueService.formatInr(p1.price()), p1.category(),
+                        p2.name(), catalogueService.formatInr(p2.price()), p2.category(),
+                        p1.id(), first.materialIntegrityNote(), p2.id(), second.materialIntegrityNote(),
+                        p1.id(), String.join(", ", p1.types()), p2.id(), String.join(", ", p2.types())
+                );
+                List<ProductResponse> pair = List.of(p1, p2);
+                List<ChatResponse.RecommendedItem> items = List.of(toComparisonItem(first), toComparisonItem(second));
+                return new ChatResponse(
+                        reply, pair, buildQuickLinks(prefs, pair),
+                        "fallback", "catalogue-fallback", items,
+                        "Side-by-side comparison of " + p1.id() + " and " + p2.id() + ".",
+                        List.of("Which suits daily wear better?", "Show similar " + p1.category().toLowerCase(Locale.ROOT)),
+                        safeNotice
+                );
+            }
+        }
+
+        // Material Comparison preserving exact order of Subject 1 and Subject 2
+        if (subjects.size() >= 2) {
+            String firstSubject = subjects.get(0);
+            String secondSubject = subjects.get(1);
+
+            List<ScoredProduct> firstExamples = catalogueService.selectSubjectRepresentatives(allEvaluated, firstSubject, prefs, 2);
+            List<ScoredProduct> secondExamples = catalogueService.selectSubjectRepresentatives(allEvaluated, secondSubject, prefs, 2);
+
+            List<ProductResponse> balancedProducts = new ArrayList<>();
+            List<ChatResponse.RecommendedItem> balancedItems = new ArrayList<>();
+            Set<String> addedIds = new HashSet<>();
+
+            // Interleave/include both sides fairly in preserved user order
+            for (ScoredProduct sp : firstExamples) {
+                if (addedIds.add(sp.product().id())) {
+                    balancedProducts.add(sp.product());
+                    balancedItems.add(toComparisonItem(sp));
+                }
+            }
+            for (ScoredProduct sp : secondExamples) {
+                if (addedIds.add(sp.product().id())) {
+                    balancedProducts.add(sp.product());
+                    balancedItems.add(toComparisonItem(sp));
+                }
+            }
+
+            String reply = buildDualMaterialComparisonText(firstSubject, secondSubject, prefs, allEvaluated, firstExamples, secondExamples);
+            return new ChatResponse(
+                    reply,
+                    balancedProducts,
+                    buildComparisonQuickLinks(firstSubject, secondSubject),
+                    "fallback",
+                    "catalogue-fallback",
+                    balancedItems,
+                    "Preserved dual-sided comparison of " + firstSubject + " vs. " + secondSubject + " (general jewellery properties + JewelWise catalogue records).",
+                    defaultFollowUps(prefs, balancedProducts),
+                    safeNotice
+            );
+        }
+
+        // General category / single-axis comparison fallback
+        String focus = subjects.isEmpty() ? (prefs.category() != null ? prefs.category() : "your options") : String.join(" vs. ", subjects);
+        return new ChatResponse(
+                "To compare **" + focus + "**, consider daily durability, tarnish resistance, comfort/weight, and price tier. General rule: 950 solid platinum and 14K/18K solid gold withstand everyday wear best; 925 sterling silver offers classic everyday value with light anti-tarnish care; gold-plated and platinum-clad pieces deliver luxury looks at accessible prices with a thinner surface layer. Ask e.g. \"Compare silver and platinum jewellery\" or \"Compare rings and bands\" for a full breakdown.",
+                List.of(),
+                buildQuickLinks(prefs, List.of()),
+                "fallback",
+                "catalogue-fallback",
+                List.of(),
+                null,
+                List.of("Compare silver and platinum jewellery", "Compare solid gold and gold-plated jewellery"),
+                safeNotice
+        );
+    }
+
+    private String buildDualMaterialComparisonText(
+            String s1,
+            String s2,
+            ChatCatalogueService.ExtractedPreferences prefs,
+            List<ScoredProduct> allEvaluated,
+            List<ScoredProduct> s1Examples,
+            List<ScoredProduct> s2Examples
+    ) {
+        String key = normalizePairKey(s1, s2);
+        StringBuilder sb = new StringBuilder();
+        sb.append("Comparing **").append(s1).append("** vs. **").append(s2).append("**");
+        if (prefs.type() != null) {
+            sb.append(" (focus: ").append(prefs.type()).append(")");
+        }
+        sb.append(":\n\n");
+
+        sb.append("General Jewellery Material Differences:\n");
+        switch (key) {
+            case "Platinum|Silver" -> {
+                sb.append("• **Appearance:** Both offer cool white-metal elegance. Silver has a bright, reflective mirror-white gleam (or vintage oxidised finish), whereas Platinum has a deeper, subtle cool grey-white lustre.\n");
+                sb.append("• **Durability:** Platinum is denser and far more resistant to denting and prong wear than softer 925 sterling silver; platinum scratches displace metal lightly into a natural patina rather than wearing away.\n");
+                sb.append("• **Tarnishing & Maintenance:** 950 platinum does not tarnish and needs minimal upkeep (soapy water rinse). 925 silver reacts with air/humidity over time and needs airtight dry storage and occasional gentle polishing.\n");
+                sb.append("• **Weight & Comfort:** Platinum feels noticeably heavier and substantial on the hand; 925 silver feels much lighter for long-wear earrings or bracelets.\n");
+                sb.append("• **Price & Best Fit:** Choose **").append("Silver".equals(s1) ? s1 : s2).append("** for affordable everyday versatility and lighter pieces; choose **").append("Platinum".equals(s1) ? s1 : s2).append("** for heavy-duty daily wear, sensitive skin (naturally hypoallergenic), and long-term heirloom durability.\n");
+            }
+            case "Gold-Plated|Solid Gold" -> {
+                sb.append("• **Appearance:** Visually similar warm yellow or rose gold tones when new; 14K/18K/22K solid gold retains its colour permanently through the metal core, while gold-plated has a thin electroplated gold surface layer.\n");
+                sb.append("• **Durability & Tarnishing:** Solid gold does not flake or peel and resists water, sweat, and daily friction. Gold-plated brass/alloy eventually wears thin if exposed to water, perfume, or heavy abrasion.\n");
+                sb.append("• **Weight & Maintenance:** Solid gold feels naturally denser and requires only mild soapy cleaning; gold-plated needs dry storage and keeping away from moisture and sprays.\n");
+                sb.append("• **Price & Best Fit:** Solid gold carries a much higher heirloom price tier for daily wear rings/bands; gold-plated lets you enjoy sculptural chains, necklaces, and trend pieces affordably for occasional or careful everyday styling.\n");
+            }
+            case "Gold|Silver" -> {
+                sb.append("• **Appearance:** Gold brings warm yellow or blush rose richness (or white gold tones), while 925 silver delivers crisp, cool grey-white brilliance.\n");
+                sb.append("• **Durability & Tarnishing:** Solid gold (especially 14K/18K) resists tarnishing and holds stones securely for daily wear; 925 silver is softer and tarnishes naturally if left in humid air.\n");
+                sb.append("• **Price & Best Fit:** 925 silver and gold-plated pieces offer budget-friendly everyday options, while solid gold is best for heirloom rings, bridal gifts, and zero-tarnish daily wear.\n");
+            }
+            case "Gold|Platinum" -> {
+                sb.append("• **Appearance:** Gold offers classic warm yellow/rose hues (requiring rhodium replating if white gold), while Platinum stays naturally cool grey-white forever.\n");
+                sb.append("• **Durability & Weight:** Platinum is denser and heavier than gold and holds setting prongs longer without metal loss; 14K/18K solid gold is lighter and slightly harder against surface scuffs.\n");
+                sb.append("• **Price & Best Fit:** Solid gold suits buyers wanting warm hues and varied price points (or affordable plated fashion); solid 950 platinum suits buyers prioritizing hypoallergenic cool-white permanence.\n");
+            }
+            case "Platinum-Clad / Bonded Silver|Solid Platinum" -> {
+                sb.append("• **Construction & Durability:** Solid 950 Platinum is solid precious metal throughout and stands up to decades of heavy wear and resizing. Platinum-clad or platinum-bonded 925 silver bonds a durable 950 platinum outer layer onto a sterling silver core—so you get platinum's cool-white tarnish-resistant surface at lower weight and mid-tier pricing, without the density of solid platinum.\n");
+                sb.append("• **Price & Best Fit:** Choose Platinum-Clad/Bonded Silver for budget-conscious everyday white-metal style; choose Solid 950 Platinum for heirloom solitaire rings and lifetime resizing durability.\n");
+            }
+            case "Diamond/Stones|Pearl" -> {
+                sb.append("• **Appearance:** Pearls give a soft, creamy iridescent glow ideal for ethnic and office grace; Diamond/Stones (rubies, emeralds, zircons, kundan) deliver crisp, high-flash brilliance for festive and eveningwear.\n");
+                sb.append("• **Durability & Care:** Hard crystalline stones tolerate routine wear well, while organic freshwater pearls are soft (Mohs ~2.5–4.5) and must be put on after perfume/cosmetics and wiped dry.\n");
+            }
+            default -> {
+                sb.append(describeGenericMaterialBullet(s1)).append("\n");
+                sb.append(describeGenericMaterialBullet(s2)).append("\n");
+            }
+        }
+
+        sb.append("\n**In the JewelWise Catalogue** (records below include illustrative specifications):\n");
+        sb.append("• **").append(s1).append(":** ").append(summarizeCatalogueSubjectFacts(s1, allEvaluated, s1Examples)).append("\n");
+        sb.append("• **").append(s2).append(":** ").append(summarizeCatalogueSubjectFacts(s2, allEvaluated, s2Examples));
+
+        return sb.toString();
+    }
+
+    private String describeGenericMaterialBullet(String subject) {
+        return switch (subject) {
+            case "Silver" -> "• **Silver:** Bright cool white shine, lightweight, budget-friendly, best stored dry to prevent natural tarnishing.";
+            case "Platinum", "Solid Platinum" -> "• **Platinum:** Naturally cool grey-white, heavy/dense, hypoallergenic, non-tarnishing, and built for everyday durability.";
+            case "Platinum-Clad / Bonded Silver" -> "• **Platinum-Clad / Bonded Silver:** 950 platinum exterior over a 925 silver core—tarnish-resistant cool white sheen at a lighter weight and mid-tier price.";
+            case "Gold", "Solid Gold" -> "• **Solid Gold:** 14K/18K/22K solid gold alloy that resists tarnish and suits daily heirloom wear.";
+            case "Gold-Plated" -> "• **Gold-Plated:** Affordable gold-tone layer over brass/alloy (not solid gold); needs gentle dry care.";
+            case "Pearl" -> "• **Pearl:** Soft creamy luminescence suited to ethnic and formal looks; keep away from perfume and water.";
+            case "Diamond/Stones" -> "• **Diamond/Stones:** High sparkle and colour variety for partywear, festive looks, and statement silhouettes.";
+            default -> "• **" + subject + ":** Evaluated by comfort, finish longevity, maintenance needs, and budget fit.";
+        };
+    }
+
+    private String summarizeCatalogueSubjectFacts(
+            String subject,
+            List<ScoredProduct> allEvaluated,
+            List<ScoredProduct> picked
+    ) {
+        List<ScoredProduct> matches = allEvaluated.stream()
+                .filter(sp -> catalogueService.matchesSubject(sp.product(), subject))
+                .toList();
+        if (matches.isEmpty()) {
+            return "No direct catalogue records match this filter; guidance above reflects general jewellery standards.";
+        }
+        BigDecimalSummary priceStats = summarizePrices(matches);
+        StringBuilder sb = new StringBuilder();
+        sb.append(matches.size()).append(" piece").append(matches.size() > 1 ? "s" : "")
+                .append(" (₹").append(catalogueService.formatInr(priceStats.min))
+                .append("–₹").append(catalogueService.formatInr(priceStats.max)).append("). ");
+
+        if ("Platinum".equals(subject)) {
+            long solidCount = matches.stream().filter(sp -> catalogueService.isSolidPlatinum(sp.product())).count();
+            long nonSolidCount = matches.size() - solidCount;
+            if (solidCount > 0 && nonSolidCount > 0) {
+                sb.append("Important distinction: ").append(solidCount)
+                        .append(" item is solid 950 platinum while ").append(nonSolidCount)
+                        .append(" items are platinum-clad 925 silver, platinum-bonded 925 silver, or platinum-sleeved cores (not full solid platinum). ");
+            }
+        } else if ("Gold".equals(subject)) {
+            long solidCount = matches.stream().filter(ScoredProduct::solidGold).count();
+            long platedCount = matches.size() - solidCount;
+            if (solidCount > 0 && platedCount > 0) {
+                sb.append("Includes ").append(solidCount).append(" solid gold pieces (14K/18K/22K) and ")
+                        .append(platedCount).append(" gold-plated brass/alloy pieces (not solid gold). ");
+            }
+        }
+
+        if (!picked.isEmpty()) {
+            List<String> cites = new ArrayList<>();
+            for (ScoredProduct sp : picked.stream().limit(2).toList()) {
+                ProductResponse p = sp.product();
+                cites.add(p.name() + " [" + p.id() + ", ₹" + catalogueService.formatInr(p.price()) + ", " + sp.materialIntegrityNote() + "]");
+            }
+            sb.append("Examples: ").append(String.join("; ", cites)).append(".");
+        }
+        return sb.toString();
+    }
+
+    private record BigDecimalSummary(java.math.BigDecimal min, java.math.BigDecimal max) {}
+
+    private BigDecimalSummary summarizePrices(List<ScoredProduct> items) {
+        java.math.BigDecimal min = items.get(0).product().price();
+        java.math.BigDecimal max = min;
+        for (ScoredProduct sp : items) {
+            var price = sp.product().price();
+            if (price.compareTo(min) < 0) min = price;
+            if (price.compareTo(max) > 0) max = price;
+        }
+        return new BigDecimalSummary(min, max);
+    }
+
+    private String normalizePairKey(String a, String b) {
+        List<String> pair = new ArrayList<>(List.of(a, b));
+        pair.sort(String::compareTo);
+        return pair.get(0) + "|" + pair.get(1);
+    }
+
+    private ChatResponse.RecommendedItem toRecommendedItem(ScoredProduct sp) {
+        return new ChatResponse.RecommendedItem(
+                sp.product(),
+                sp.matchScore(),
+                sp.matchTier(),
+                sp.tierLabel(),
+                sp.rationale(),
+                sp.tradeoffNote(),
+                sp.materialIntegrityNote()
+        );
+    }
+
+    private ChatResponse.RecommendedItem toComparisonItem(ScoredProduct sp) {
+        return new ChatResponse.RecommendedItem(
+                sp.product(),
+                null,
+                "comparison",
+                "Comparison Example",
+                sp.rationale(),
+                null,
+                sp.materialIntegrityNote()
+        );
+    }
+
+    private List<ChatResponse.QuickLink> buildComparisonQuickLinks(String s1, String s2) {
+        String q1 = catalogueService.toBaseMaterial(s1);
+        String q2 = catalogueService.toBaseMaterial(s2);
+        List<ChatResponse.QuickLink> links = new ArrayList<>();
+        if (q1 != null) {
+            links.add(new ChatResponse.QuickLink("Browse " + s1, "shop.html?q=" + encode(q1)));
+        }
+        if (q2 != null && !q2.equals(q1)) {
+            links.add(new ChatResponse.QuickLink("Browse " + s2, "shop.html?q=" + encode(q2)));
+        }
+        links.add(new ChatResponse.QuickLink("Compare in Finder", "recommend.html"));
+        return links;
+    }
+
+    private List<ChatResponse.QuickLink> buildQuickLinks(
+            ChatCatalogueService.ExtractedPreferences prefs,
+            List<ProductResponse> items
+    ) {
+        if (prefs.isComparisonIntent() && prefs.comparisonSubjects().size() >= 2) {
+            return buildComparisonQuickLinks(prefs.comparisonSubjects().get(0), prefs.comparisonSubjects().get(1));
+        }
+        List<ChatResponse.QuickLink> links = new ArrayList<>();
+        if (prefs.category() != null) {
+            links.add(new ChatResponse.QuickLink("View All " + prefs.category(), "shop.html?category=" + encode(prefs.category())));
+        } else if (!items.isEmpty()) {
+            String cat = items.get(0).category();
+            links.add(new ChatResponse.QuickLink("Browse " + cat, "shop.html?category=" + encode(cat)));
+        } else {
+            links.add(new ChatResponse.QuickLink("Open Full Shop", "shop.html"));
+        }
+        links.add(new ChatResponse.QuickLink("Get Trade-off Analysis", "recommend.html"));
+        return links;
+    }
+
+    private List<String> defaultFollowUps(
+            ChatCatalogueService.ExtractedPreferences prefs,
+            List<ProductResponse> items
+    ) {
+        if (prefs.isComparisonIntent() && prefs.comparisonSubjects().size() >= 2) {
+            String s1 = prefs.comparisonSubjects().get(0);
+            String s2 = prefs.comparisonSubjects().get(1);
+            return List.of(
+                    "Which is better for daily wear, " + s1.toLowerCase(Locale.ROOT) + " or " + s2.toLowerCase(Locale.ROOT) + "?",
+                    "Show " + s1.toLowerCase(Locale.ROOT) + " jewellery",
+                    "Show " + s2.toLowerCase(Locale.ROOT) + " jewellery"
+            );
+        }
+        List<String> prompts = new ArrayList<>();
+        if (items.size() >= 2) {
+            prompts.add("Compare " + items.get(0).id() + " vs " + items.get(1).id());
+        }
+        if (prefs.material() == null) {
+            prompts.add("Compare silver and platinum jewellery");
+        } else if (!"Silver".equalsIgnoreCase(prefs.material())) {
+            prompts.add("Show similar pieces in 925 Silver");
+        }
+        prompts.add("Which of these suit office wear?");
+        return prompts.stream().limit(3).toList();
+    }
+
+    private String formatProductSummary(ProductResponse p, String materialIntegrityNote) {
         return String.format(
-                "%s (%s, %s) — %s finish, made with %s, priced at ₹%s. %s",
+                "%s (%s, %s) — %s, finish: %s, priced at ₹%s. %s",
                 p.name(),
                 p.id(),
                 p.category(),
+                materialIntegrityNote,
                 p.finish() != null ? p.finish() : "Classic",
-                p.materials().isEmpty() ? "unspecified material" : String.join(" & ", p.materials()),
-                formatInr(p.price()),
+                catalogueService.formatInr(p.price()),
                 p.description()
         );
     }
 
-    private String explainMaterial(String material) {
+    private String explainMaterialOverview(String material) {
         return switch (material) {
-            case "Gold" -> "Gold (Yellow Gold & Rose Gold) offers warm lustre and strong tarnish resistance, making it ideal for daily wear and heirlooms, though it sits at a higher price tier than silver.";
-            case "Silver" -> "925 & Oxidised Silver give you crisp, versatile styling at an accessible price point (₹499–₹1,799 in our catalogue). Keep silver dry and store it in an airtight pouch to minimize tarnishing.";
-            case "Platinum" -> "Platinum is a naturally white, hypoallergenic, high-density precious metal that resists oxidation and retains its tone over time, though it carries a premium budget requirement.";
-            case "Pearl" -> "Freshwater Pearl adds timeless elegance for ethnic, formal, and workwear looks. Avoid direct perfume or harsh chemicals and wipe pearls gently with a soft cloth after wearing.";
-            case "Diamond/Stones" -> "Diamond & Stone pieces (including ruby, emerald, zircon, kundan, and crystal accents) deliver high visual brilliance for festive and partywear occasions.";
+            case "Gold" -> "Gold pieces in JewelWise include both Hallmarked Solid Gold (14K/18K/22K) for zero-tarnish daily heirloom wear and affordable Gold-Plated brass/alloy finishes (clearly labelled Not Solid Gold). Keep gold-plated items dry and away from perfume.";
+            case "Silver" -> "925 Sterling Silver & Oxidised Silver offer crisp, lightweight everyday styling (₹499–₹1,799 in our catalogue). Store silver in an airtight pouch with anti-tarnish protection and wipe dry after wear.";
+            case "Platinum" -> "950 Solid Platinum is naturally white, hypoallergenic, high-density, and tarnish-resistant—ideal for sensitive skin and heirloom pieces. JewelWise also carries mid-tier Platinum-Clad 925 Silver and Platinum-Bonded 925 Silver options (platinum exterior over sterling silver, distinct from solid 950 platinum).";
+            case "Pearl" -> "Freshwater Pearl adds timeless lustre for ethnic, formal, and workwear looks. Put pearls on after perfume or cosmetics and wipe gently with a soft dry cloth.";
+            case "Diamond/Stones" -> "Diamond & Stone pieces (including ruby, emerald, zircon, kundan, and crystal accents) deliver rich brilliance for festive and eveningwear occasions.";
             default -> "JewelWise covers Gold, Silver, Platinum, Pearl, and Diamond/Stones across 70 structured pieces.";
         };
     }
 
-    private boolean hasCatalogueFilterSignal(String lower) {
-        return detectCategory(lower) != null || detectMaterial(lower) != null ||
-                UNDER_PRICE_PATTERN.matcher(lower).find() || OVER_PRICE_PATTERN.matcher(lower).find();
-    }
-
-    private String detectCategory(String lower) {
-        if (containsAny(lower, "ring", "rings")) return "Rings";
-        if (containsAny(lower, "band", "bands")) return "Bands";
-        if (containsAny(lower, "necklace", "necklaces", "choker")) return "Necklaces";
-        if (containsAny(lower, "earring", "earrings", "stud", "studs", "hoop", "hoops", "jhumka", "jhumkas")) return "Earrings";
-        if (containsAny(lower, "bracelet", "bracelets", "cuff", "cuffs")) return "Bracelets";
-        if (containsAny(lower, "chain", "chains")) return "Chains";
-        if (containsAny(lower, "pendant", "pendants")) return "Pendants";
-        return null;
-    }
-
-    private String detectMaterial(String lower) {
-        if (containsAny(lower, "platinum")) return "Platinum";
-        if (containsAny(lower, "pearl")) return "Pearl";
-        if (containsAny(lower, "diamond", "ruby", "emerald", "zircon", "crystal", "kundan", "stone")) return "Diamond/Stones";
-        if (containsAny(lower, "silver")) return "Silver";
-        if (containsAny(lower, "gold", "rose gold", "yellow gold")) return "Gold";
-        return null;
-    }
-
-    private String detectOutfit(String lower) {
-        if (containsAny(lower, "ethnic", "saree", "kurta", "lehenga", "traditional")) return "Ethnic Wear";
-        if (containsAny(lower, "western", "gown", "cocktail", "party wear")) return "Party Wear (Western)";
-        if (containsAny(lower, "casual", "jeans", "everyday", "t-shirt")) return "Casual (Jeans & Top)";
-        return null;
-    }
-
-    private String detectType(String lower) {
-        if (containsAny(lower, "office", "work", "professional", "formal")) return "Professional/Work";
-        if (containsAny(lower, "festive", "wedding", "traditional", "puja")) return "Traditional/Festive";
-        if (containsAny(lower, "party", "partywear", "evening")) return "Partywear";
-        if (containsAny(lower, "daily", "everyday")) return "Daily Wear";
-        return null;
-    }
-
-    private String detectAudience(String lower) {
-        if (containsAny(lower, "women", "woman", "ladies", "her", "girl")) return "Women";
-        if (containsAny(lower, "men", "man", "mens", "him", "boy")) return "Men";
-        if (containsAny(lower, "unisex")) return "Unisex";
-        return null;
-    }
-
-    private BigDecimal extractPrice(Pattern pattern, String lower) {
-        Matcher m = pattern.matcher(lower);
-        if (!m.find()) return null;
-        try {
-            return new BigDecimal(m.group(1).replace(",", ""));
-        } catch (NumberFormatException ex) {
-            return null;
-        }
-    }
-
-    private String extractKeyword(String lower) {
-        String cleaned = lower
-                .replaceAll("(how much is|what is the price of|price of|show me|find me|find|search for|search|looking for|tell me about|recommend|suggest|please|can you)", " ")
-                .replaceAll("[^a-z0-9\\s-]", " ")
-                .trim()
-                .replaceAll("\\s+", " ");
-        return cleaned;
-    }
-
-    private boolean containsAny(String text, String... phrases) {
-        for (String p : phrases) {
-            if (Pattern.compile("\\b" + Pattern.quote(p) + "\\b").matcher(text).find()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private String formatInr(BigDecimal amount) {
-        NumberFormat nf = NumberFormat.getNumberInstance(Locale.of("en", "IN"));
-        nf.setMaximumFractionDigits(0);
-        return nf.format(amount);
-    }
-
     private String encode(String val) {
-        return java.net.URLEncoder.encode(val, java.nio.charset.StandardCharsets.UTF_8);
+        return URLEncoder.encode(val, StandardCharsets.UTF_8);
     }
-
-    private static final Set<String> STOP_WORDS = Set.of(
-            "what", "which", "where", "when", "have", "with", "this", "that", "from",
-            "your", "about", "much", "does", "cost", "price", "show", "find", "want",
-            "need", "some", "best", "good", "nice", "jewelwise", "jewellery", "jewelry"
-    );
 }
