@@ -6,10 +6,14 @@
 
     <title>Find Your Jewellery | JewelWise</title>
 
+    <meta name="description" content="Share your budget, category, material, outfit, and occasion preferences to receive ranked JewelWise jewellery recommendations with trade-offs.">
+
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
+
+    <a href="#mainContent" class="skip-link">Skip to main content</a>
 
     <!-- Navigation -->
     <header class="navbar">
@@ -41,7 +45,7 @@
 
     </header>
 
-    <main>
+    <main id="mainContent" tabindex="-1">
 
         <div class="page-back-bar">
             <button type="button" class="back-button" data-action="go-back"><span aria-hidden="true">&larr;</span> Back</button>
@@ -166,29 +170,43 @@
         </section>
 
         <!-- AI Outfit Matcher -->
-        <section class="ai-matcher">
-            <h2>✨ AI Outfit Matcher</h2>
+        <section class="ai-matcher" aria-labelledby="aiMatcherTitle">
+            <p class="eyebrow">OUTFIT STYLING PREVIEW</p>
+            <h2 id="aiMatcherTitle">AI Outfit Matcher</h2>
 
-            <p>Upload your outfit photo and discover jewellery that matches your style!</p>
+            <p>Upload your outfit photo and discover jewellery that matches your style.</p>
 
             <div class="upload-options">
 
-                <label>
-                    📸 Take Outfit Photo
+                <label for="cameraInput">
+                    <span class="upload-option-label">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                            <circle cx="12" cy="13" r="4"></circle>
+                        </svg>
+                        Take Outfit Photo
+                    </span>
                     <input type="file" id="cameraInput" accept="image/*" capture="environment">
                 </label>
 
-                <label>
-                    🖼️ Upload From Gallery
+                <label for="galleryInput">
+                    <span class="upload-option-label">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                            <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                        Upload From Gallery
+                    </span>
                     <input type="file" id="galleryInput" accept="image/*">
                 </label>
 
             </div>
 
-            <img id="previewImage" style="display:none;" alt="Outfit preview">
+            <img id="previewImage" alt="Uploaded outfit preview">
 
-            <button id="analyzeOutfitBtn" disabled>
-                ✨ Analyse My Outfit
+            <button type="button" id="analyzeOutfitBtn" disabled>
+                Analyse My Outfit
             </button>
         </section>
 

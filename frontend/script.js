@@ -245,6 +245,17 @@
         return err;
     }
 
+    function toFriendlyApiError(error, fallbackMessage) {
+        const raw = error && error.message ? String(error.message).trim() : "";
+        if (!raw || /failed to fetch|networkerror|load failed|unexpected token/i.test(raw)) {
+            return fallbackMessage || "Unable to connect to the JewelWise backend. Please ensure MySQL and Spring Boot (http://localhost:8080) are running, then try again.";
+        }
+        if (/exception|sql|jdbc|hibernate|stack|at com\.|org\.springframework|java\./i.test(raw)) {
+            return fallbackMessage || "A temporary server error occurred. Please try again.";
+        }
+        return raw;
+    }
+
     function formatPaymentMethodLabel(method) {
         const map = {
             SIMULATED_UPI: "UPI (Simulated)",
@@ -1367,14 +1378,10 @@
         const busyProductIds = new Set();
 
         function toFriendlyCartError(error, fallbackMessage) {
-            const raw = error && error.message ? String(error.message).trim() : "";
-            if (!raw || /failed to fetch|networkerror|load failed|unexpected token/i.test(raw)) {
-                return fallbackMessage || "Unable to connect to the JewelWise backend. Please ensure MySQL and Spring Boot (http://localhost:8080) are running, then try again.";
-            }
-            if (/exception|sql|jdbc|hibernate|stack|at com\.|org\.springframework|java\./i.test(raw)) {
-                return fallbackMessage || "A temporary server error occurred while updating your cart. Please try again.";
-            }
-            return raw;
+            return toFriendlyApiError(
+                error,
+                fallbackMessage || "Unable to connect to the JewelWise backend. Please ensure MySQL and Spring Boot (http://localhost:8080) are running, then try again."
+            );
         }
 
         function setCartFeedback(type, message) {
@@ -1770,6 +1777,7 @@
         const formErrorEl = document.getElementById("checkoutFormError");
         const submitBtn = document.getElementById("checkoutSubmitBtn");
         const summaryItemsEl = document.getElementById("checkoutSummary");
+        const freeDeliveryNoticeEl = document.getElementById("checkoutFreeDeliveryNotice");
         const subtotalEl = document.getElementById("checkoutSubtotal");
         const deliveryFeeEl = document.getElementById("checkoutDeliveryFee");
         const totalEl = document.getElementById("checkoutTotal");
@@ -1827,15 +1835,21 @@
         }
 
         function generateIdempotencyKey() {
+            let key;
             if (window.crypto && typeof window.crypto.randomUUID === "function") {
-                return "jw-ord-" + window.crypto.randomUUID();
+                key = "jw-ord-" + window.crypto.randomUUID();
+            } else {
+                key = "jw-ord-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
             }
-            return "jw-ord-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+            return key.slice(0, 64);
         }
 
         function computeCartItemsSignature(cart) {
             const cartItems = Array.isArray(cart && cart.items) ? cart.items : [];
-            return cartItems.map(i => `${i.productId}:${i.quantity}`).join("|");
+            return cartItems
+                .filter(i => i && i.available !== false)
+                .map(i => `${i.productId}:${i.quantity}`)
+                .join("|");
         }
 
         function computeCheckoutSignature(cart, formValues) {
@@ -1898,22 +1912,109 @@
             });
         }
 
-        function renderCheckoutSummary(cart) {
-            activeCart = cart;
-            const availableItems = Array.isArray(cart.items) ? cart.items : [];
-            const unavailableItems = Array.isArray(cart.unavailableItems) ? cart.unavailableItems : [];
-
-            updateCartBadge(Number(cart.totalItemCount) || 0);
-
-            if (subtotalEl) subtotalEl.textContent = formatInrCurrency(cart.subtotal);
+        function resetSummaryForUnavailableState(errorMessage) {
+            activeCart = null;
+            if (subtotalEl) subtotalEl.textContent = "—";
             if (deliveryFeeEl) {
-                if (availableItems.length === 0) {
-                    deliveryFeeEl.textContent = formatInrCurrency(0);
-                } else {
-                    deliveryFeeEl.textContent = Number(cart.deliveryFee) === 0 ? "FREE" : formatInrCurrency(cart.deliveryFee);
+                deliveryFeeEl.textContent = "—";
+                deliveryFeeEl.className = "";
+            }
+            if (totalEl) totalEl.textContent = "—";
+            if (freeDeliveryNoticeEl) {
+                freeDeliveryNoticeEl.className = "free-delivery-notice";
+                freeDeliveryNoticeEl.textContent = "Free delivery on orders of ₹2,000 or more (standard fee: ₹99).";
+            }
+            if (summaryItemsEl) {
+                summaryItemsEl.innerHTML = `
+                    <div class="checkout-empty-summary">
+                        <p class="form-error-banner">${escapeHtml(errorMessage)}</p>
+                        <div class="checkout-empty-actions">
+                            <button type="button" id="checkoutRetryLoadBtn" class="primary-button">Retry</button>
+                            <a href="cart.html" class="secondary-button">Return to Cart</a>
+                        </div>
+                    </div>
+                `;
+                const retryLoadBtn = document.getElementById("checkoutRetryLoadBtn");
+                if (retryLoadBtn) {
+                    retryLoadBtn.addEventListener("click", loadCheckoutInitialState);
                 }
             }
-            if (totalEl) totalEl.textContent = formatInrCurrency(cart.totalAmount);
+            if (submitBtn) submitBtn.disabled = true;
+        }
+
+        function renderCheckoutSummary(rawCart) {
+            const cart = (rawCart && typeof rawCart === "object" && rawCart.data && !Array.isArray(rawCart.items) && Array.isArray(rawCart.data.items))
+                ? rawCart.data
+                : (rawCart && typeof rawCart === "object" ? rawCart : {});
+
+            const rawItems = Array.isArray(cart.items) ? cart.items : [];
+            const availableItems = rawItems.filter(item => item && item.available !== false);
+            const markedUnavailable = rawItems.filter(item => item && item.available === false);
+            const serverUnavailable = Array.isArray(cart.unavailableItems) ? cart.unavailableItems : [];
+            const unavailableItems = serverUnavailable.concat(markedUnavailable);
+
+            activeCart = {
+                ...cart,
+                items: availableItems,
+                unavailableItems: unavailableItems
+            };
+
+            const computedItemCount = availableItems.reduce((sum, item) => sum + Math.max(1, Number(item.quantity) || 1), 0);
+            const itemCount = (cart.totalItemCount !== null && cart.totalItemCount !== undefined && Number.isFinite(Number(cart.totalItemCount)))
+                ? Number(cart.totalItemCount)
+                : computedItemCount;
+            const threshold = (cart.freeDeliveryThreshold !== null && cart.freeDeliveryThreshold !== undefined && Number.isFinite(Number(cart.freeDeliveryThreshold)) && Number(cart.freeDeliveryThreshold) > 0)
+                ? Number(cart.freeDeliveryThreshold)
+                : 2000;
+            const computedSubtotal = availableItems.reduce((sum, item) => {
+                const qty = Math.max(1, Number(item.quantity) || 1);
+                const unitPrice = Number(item.unitPrice) || 0;
+                const lineTotal = (item.lineTotal !== null && item.lineTotal !== undefined && Number.isFinite(Number(item.lineTotal)))
+                    ? Number(item.lineTotal)
+                    : unitPrice * qty;
+                return sum + lineTotal;
+            }, 0);
+            const subtotal = (cart.subtotal !== null && cart.subtotal !== undefined && Number.isFinite(Number(cart.subtotal)))
+                ? Number(cart.subtotal)
+                : computedSubtotal;
+            const hasDeliveryFee = cart.deliveryFee !== null && cart.deliveryFee !== undefined && Number.isFinite(Number(cart.deliveryFee));
+            const deliveryFee = hasDeliveryFee
+                ? Number(cart.deliveryFee)
+                : (availableItems.length === 0 ? 0 : (subtotal >= threshold ? 0 : 99));
+            const totalAmount = (cart.totalAmount !== null && cart.totalAmount !== undefined && Number.isFinite(Number(cart.totalAmount)))
+                ? Number(cart.totalAmount)
+                : (subtotal + deliveryFee);
+
+            updateCartBadge(itemCount);
+
+            if (subtotalEl) subtotalEl.textContent = formatInrCurrency(subtotal);
+            if (deliveryFeeEl) {
+                if (availableItems.length === 0) {
+                    deliveryFeeEl.textContent = "—";
+                    deliveryFeeEl.className = "";
+                } else if (deliveryFee === 0) {
+                    deliveryFeeEl.textContent = "FREE";
+                    deliveryFeeEl.className = "is-free-delivery";
+                } else {
+                    deliveryFeeEl.textContent = formatInrCurrency(deliveryFee);
+                    deliveryFeeEl.className = "";
+                }
+            }
+            if (totalEl) totalEl.textContent = formatInrCurrency(totalAmount);
+
+            if (freeDeliveryNoticeEl) {
+                if (availableItems.length === 0) {
+                    freeDeliveryNoticeEl.className = "free-delivery-notice";
+                    freeDeliveryNoticeEl.textContent = `Free delivery on orders of ${formatInrCurrency(threshold)} or more (standard fee: ₹99).`;
+                } else if (deliveryFee === 0 || subtotal >= threshold) {
+                    freeDeliveryNoticeEl.className = "free-delivery-notice is-unlocked";
+                    freeDeliveryNoticeEl.textContent = `You've unlocked free delivery! (Orders of ${formatInrCurrency(threshold)}+ qualify)`;
+                } else {
+                    const remaining = Math.max(0, threshold - subtotal);
+                    freeDeliveryNoticeEl.className = "free-delivery-notice";
+                    freeDeliveryNoticeEl.textContent = `Add ${formatInrCurrency(remaining)} more to enjoy free delivery (standard delivery: ${formatInrCurrency(deliveryFee)}).`;
+                }
+            }
 
             if (!summaryItemsEl) return;
 
@@ -1921,7 +2022,10 @@
                 summaryItemsEl.innerHTML = `
                     <div class="checkout-empty-summary">
                         <p>Your shopping cart is empty. Add jewellery items before placing an order.</p>
-                        <a href="shop.html" class="secondary-button">Browse Jewellery</a>
+                        <div class="checkout-empty-actions">
+                            <a href="cart.html" class="secondary-button">Return to Cart</a>
+                            <a href="shop.html" class="secondary-button">Browse Jewellery</a>
+                        </div>
                     </div>
                 `;
                 if (submitBtn) submitBtn.disabled = true;
@@ -1929,27 +2033,36 @@
             }
 
             let html = `
-                <ul class="checkout-summary-list">
-                    ${availableItems.map(item => `
-                        <li class="checkout-summary-item">
-                            <div class="checkout-summary-thumb ${resolveProductImageUrl(item.imageUrl) ? "" : "shop-svg-wrap"}">
-                                ${renderOrderItemMedia(item.imageUrl, item.productName, item.category)}
-                            </div>
-                            <div class="checkout-summary-item-info">
-                                <strong>${escapeHtml(item.productName)}</strong>
-                                <span>Qty: ${escapeHtml(item.quantity)} &times; ${escapeHtml(formatInrCurrency(item.unitPrice))}</span>
-                            </div>
-                            <span class="checkout-summary-item-total">${escapeHtml(formatInrCurrency(item.lineTotal))}</span>
-                        </li>
-                    `).join("")}
+                <ul class="checkout-summary-items">
+                    ${availableItems.map(item => {
+                        const pname = item.productName || "Jewellery Piece";
+                        const pcat = item.category || "Jewellery";
+                        const qty = Math.max(1, Number(item.quantity) || 1);
+                        const unitPrice = Number(item.unitPrice) || 0;
+                        const lineTotal = (item.lineTotal !== null && item.lineTotal !== undefined && Number.isFinite(Number(item.lineTotal)))
+                            ? Number(item.lineTotal)
+                            : unitPrice * qty;
+                        return `
+                            <li class="checkout-summary-item">
+                                <div class="checkout-summary-thumb ${resolveProductImageUrl(item.imageUrl) ? "" : "shop-svg-wrap"}">
+                                    ${renderOrderItemMedia(item.imageUrl, pname, pcat)}
+                                </div>
+                                <div class="checkout-summary-meta">
+                                    <strong>${escapeHtml(pname)}</strong>
+                                    <span>Qty: ${escapeHtml(qty)} &times; ${escapeHtml(formatInrCurrency(unitPrice))}</span>
+                                </div>
+                                <span class="checkout-summary-line-total">${escapeHtml(formatInrCurrency(lineTotal))}</span>
+                            </li>
+                        `;
+                    }).join("")}
                 </ul>
             `;
 
             if (unavailableItems.length > 0) {
                 html += `
-                    <p class="form-error-banner checkout-unavailable-inline">
-                        Your cart contains ${unavailableItems.length} unavailable item${unavailableItems.length === 1 ? "" : "s"}. Please remove them in your Cart before checking out.
-                    </p>
+                    <div class="form-error-banner checkout-unavailable-inline">
+                        Your cart contains ${unavailableItems.length} unavailable item${unavailableItems.length === 1 ? "" : "s"}. Please <a href="cart.html">return to your Cart</a> and remove ${unavailableItems.length === 1 ? "it" : "them"} before checking out.
+                    </div>
                 `;
                 if (submitBtn) submitBtn.disabled = true;
             } else if (submitBtn) {
@@ -1976,7 +2089,7 @@
             const fail = (inputEl, msg) => {
                 if (inputEl) {
                     inputEl.classList.add("is-invalid");
-                    inputEl.focus();
+                    if (typeof inputEl.focus === "function") inputEl.focus();
                 }
                 setFormError(msg);
                 return null;
@@ -2060,7 +2173,7 @@
                             </div>
                             <div class="sim-bank-select-wrap">
                                 <label for="simDemoBankSelect">Select Demonstration Bank</label>
-                                <select id="simDemoBankSelect">
+                                <select id="simDemoBankSelect" class="sim-demo-bank-select">
                                     <option value="State Bank Academic Demo">State Bank Academic Demo</option>
                                     <option value="HDFC Sandbox Portal">HDFC Sandbox Portal</option>
                                     <option value="ICICI Demonstration NetBanking">ICICI Demonstration NetBanking</option>
@@ -2079,7 +2192,7 @@
                             </div>
                             <p>
                                 This is a college demonstration of the Cash on Delivery workflow. Submitting a simulated outcome sends
-                                <code>SIMULATED_COD</code> to the JewelWise backend—no real courier dispatch or cash collection is scheduled.
+                                <code>SIMULATED_COD</code> to the JewelWise backend—no real courier dispatch or cash collection occurs.
                             </p>
                             <p><strong>Payable on Delivery (Simulated):</strong> ${amountText}</p>
                         </div>
@@ -2155,6 +2268,7 @@
         async function handleSimulatedPaymentOutcome(outcome) {
             if (!currentOrder || isProcessingPayment) return;
             isProcessingPayment = true;
+            let paymentCompleted = false;
             setSimButtonsDisabled(true);
             setSimOutcomeBanner("info", `Submitting simulated ${outcome.toLowerCase()} outcome to JewelWise backend...`);
 
@@ -2178,6 +2292,7 @@
                 if (simOrderStatusEl) simOrderStatusEl.textContent = updatedOrder.orderStatus || "—";
 
                 if (updatedOrder.orderStatus === "CONFIRMED" && updatedOrder.paymentStatus === "SUCCESS") {
+                    paymentCompleted = true;
                     setSimOutcomeBanner("success", `Payment confirmed (Ref: ${updatedOrder.paymentReference || "Verified"}). Redirecting to your order confirmation...`);
                     clearCheckoutSession();
                     await syncCartCount();
@@ -2201,13 +2316,16 @@
                     await syncCartCount();
                 }
             } catch (error) {
-                const msg = error.message && !error.message.includes("Failed to fetch")
-                    ? error.message
-                    : "Payment service unavailable. Please check the backend connection and try again.";
+                const msg = toFriendlyApiError(
+                    error,
+                    "Payment service unavailable. Please check the backend connection and try again."
+                );
                 setSimOutcomeBanner("error", msg);
             } finally {
                 isProcessingPayment = false;
-                setSimButtonsDisabled(false);
+                if (!paymentCompleted) {
+                    setSimButtonsDisabled(false);
+                }
             }
         }
 
@@ -2219,14 +2337,12 @@
                 loadedCart = await fetchCartApi();
                 renderCheckoutSummary(loadedCart);
             } catch (error) {
-                const msg = error.message && !error.message.includes("Failed to fetch")
-                    ? error.message
-                    : "Unable to load your cart from the backend. Please start MySQL and Spring Boot (http://localhost:8080) and refresh this page.";
+                const msg = toFriendlyApiError(
+                    error,
+                    "Unable to load your cart from the backend. Please start MySQL and Spring Boot (http://localhost:8080) and retry."
+                );
                 setStatusBanner("error", msg);
-                if (summaryItemsEl) {
-                    summaryItemsEl.innerHTML = `<p class="form-error-banner">${escapeHtml(msg)}</p>`;
-                }
-                if (submitBtn) submitBtn.disabled = true;
+                resetSummaryForUnavailableState(msg);
             }
 
             const savedSession = readCheckoutSession();
@@ -2254,6 +2370,16 @@
             }
         }
 
+        [customerNameInput, mobileInput, emailInput, addressInput, cityInput, stateInput, pincodeInput].forEach(el => {
+            if (!el) return;
+            el.addEventListener("input", function () {
+                el.classList.remove("is-invalid");
+                if (formErrorEl && !formErrorEl.hidden) {
+                    setFormError("");
+                }
+            });
+        });
+
         form.addEventListener("submit", async function (event) {
             event.preventDefault();
             if (isSubmittingOrder) return;
@@ -2275,11 +2401,15 @@
                 const latestCart = await fetchCartApi();
                 renderCheckoutSummary(latestCart);
 
-                if (!latestCart.items || latestCart.items.length === 0) {
+                const availableLatest = Array.isArray(latestCart.items) ? latestCart.items.filter(i => i && i.available !== false) : [];
+                const unavailableLatest = (Array.isArray(latestCart.unavailableItems) ? latestCart.unavailableItems : [])
+                    .concat(Array.isArray(latestCart.items) ? latestCart.items.filter(i => i && i.available === false) : []);
+
+                if (availableLatest.length === 0) {
                     setFormError("Your cart is empty. Please add jewellery pieces before creating an order.");
                     return;
                 }
-                if (latestCart.unavailableItems && latestCart.unavailableItems.length > 0) {
+                if (unavailableLatest.length > 0) {
                     setFormError("Your cart contains unavailable items. Please remove them in your Cart before checking out.");
                     return;
                 }
@@ -2323,12 +2453,13 @@
                     const firstField = Object.keys(error.fields)[0];
                     if (firstField && fieldMap[firstField]) {
                         fieldMap[firstField].classList.add("is-invalid");
-                        fieldMap[firstField].focus();
+                        if (typeof fieldMap[firstField].focus === "function") fieldMap[firstField].focus();
                     }
                 }
-                const msg = error.message && !error.message.includes("Failed to fetch")
-                    ? error.message
-                    : "Unable to create your order because the backend service is unavailable. Please ensure Spring Boot is running.";
+                const msg = toFriendlyApiError(
+                    error,
+                    "Unable to create your order because the backend service is unavailable. Please ensure Spring Boot is running."
+                );
                 setFormError(msg);
             } finally {
                 isSubmittingOrder = false;
@@ -2359,12 +2490,14 @@
         }
         if (simRetryBtn) {
             simRetryBtn.addEventListener("click", function () {
-                setSimOutcomeBanner("info", "Choose your preferred simulated method above and click Confirm Payment (Success) to complete this order.");
+                setSimOutcomeBanner("info", "Ready to retry payment. Choose your preferred simulated method above and click Confirm Payment (Success).");
+                if (simPaySuccessBtn && typeof simPaySuccessBtn.focus === "function") {
+                    simPaySuccessBtn.focus();
+                }
             });
         }
         if (simBackToCheckoutBtn) {
             simBackToCheckoutBtn.addEventListener("click", async function () {
-                clearCheckoutSession();
                 currentOrder = null;
                 simSection.hidden = true;
                 if (formWrapper) formWrapper.hidden = false;
@@ -2521,6 +2654,552 @@
     }
 
     // ======================================
+    // JEWELWISE AI CHATBOT WIDGET (GLOBAL)
+    // ======================================
+
+    const CHAT_STORAGE_KEY = "jewelwise_ai_chat_history_v1";
+    const MAX_CHAT_HISTORY_TURNS = 10;
+    const CHAT_WELCOME_MESSAGE =
+        "Welcome to JewelWise AI! Ask me about any of our 70 pieces, INR pricing, solid gold vs. plated finishes, care tips, or how weighted trade-offs work.";
+    const CHAT_STARTER_PROMPTS = [
+        "Gold rings under ₹15,000",
+        "Office earrings under ₹2,000",
+        "Solid gold vs gold-plated?",
+        "How do trade-offs work?",
+        "Show bestselling pendants"
+    ];
+
+    function sanitizeChatNavUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== "string") return "shop.html";
+        const trimmed = rawUrl.trim();
+        if (/^(index|shop|recommend|cart|checkout|success)\.html(\?[A-Za-z0-9_=&%.\-+]*)?$/.test(trimmed)) {
+            return trimmed;
+        }
+        return "shop.html";
+    }
+
+    function sanitizeChatImageUrl(rawUrl) {
+        const resolved = resolveProductImageUrl(rawUrl);
+        if (!resolved) return "";
+        if (/^(?:assets\/products\/[A-Za-z0-9._-]+|https?:\/\/\S+)$/i.test(resolved)) {
+            return resolved;
+        }
+        return "";
+    }
+
+    function normalizeChatPunctuation(rawText) {
+        if (!rawText) return "";
+        return String(rawText)
+            .replace(/\u00e2\u20ac\u201d/g, "—")
+            .replace(/\u00e2\u20ac\u201c/g, "–")
+            .replace(/\u00e2\u20ac\u2122/g, "’")
+            .replace(/\u00e2\u20ac\u0153/g, "“")
+            .replace(/\u00e2\u20ac\u009d/g, "”")
+            .replace(/\u00e2\u20ac\u00a2/g, "•")
+            .replace(/\u00c2\u00a0/g, " ");
+    }
+
+    function formatChatReplyHtml(rawText) {
+        const escaped = escapeHtml(normalizeChatPunctuation(rawText || ""));
+        return escaped
+            .replace(/\*\*([^*]{1,120})\*\*/g, "<strong>$1</strong>")
+            .replace(/\r?\n/g, "<br>");
+    }
+
+    function isLoadedCatalogueProduct(productId) {
+        if (!productId || typeof SAMPLE_PRODUCTS === "undefined" || !Array.isArray(SAMPLE_PRODUCTS)) {
+            return false;
+        }
+        return SAMPLE_PRODUCTS.some(p => p && p.id === productId);
+    }
+
+    async function sendChatApi(messageText, historyTurns) {
+        const payload = {
+            message: String(messageText || "").trim().slice(0, 800),
+            history: Array.isArray(historyTurns)
+                ? historyTurns
+                    .filter(t => t && (t.role === "user" || t.role === "assistant") && t.content)
+                    .slice(-MAX_CHAT_HISTORY_TURNS)
+                    .map(t => ({ role: t.role, content: String(t.content).trim().slice(0, 800) }))
+                : []
+        };
+
+        let timeoutId = null;
+        const fetchOptions = {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        };
+
+        if (typeof AbortController === "function") {
+            const controller = new AbortController();
+            fetchOptions.signal = controller.signal;
+            timeoutId = setTimeout(() => controller.abort(), 35000);
+        }
+
+        try {
+            const response = await fetch(`${getApiBase()}/chat`, fetchOptions);
+            if (!response.ok) {
+                throw await extractApiErrorMessage(
+                    response,
+                    response.status === 429
+                        ? "JewelWise AI is handling many requests right now. Please try again shortly."
+                        : `Unable to reach JewelWise AI (HTTP ${response.status}).`
+                );
+            }
+            const data = await response.json();
+            if (!data || typeof data.reply !== "string" || !data.reply.trim()) {
+                throw new Error("Received an incomplete response from JewelWise AI.");
+            }
+            return data;
+        } catch (err) {
+            if (err && err.name === "AbortError") {
+                throw new Error("JewelWise AI took too long to respond. Please retry.");
+            }
+            throw err;
+        } finally {
+            if (timeoutId !== null) clearTimeout(timeoutId);
+        }
+    }
+
+    function initChatbotWidget() {
+        if (
+            typeof document === "undefined"
+            || !document.body
+            || typeof document.createElement !== "function"
+            || typeof document.body.appendChild !== "function"
+        ) {
+            return;
+        }
+        if (document.getElementById("jwChatbotRoot")) return;
+
+        const root = document.createElement("aside");
+        root.id = "jwChatbotRoot";
+        root.className = "jw-chatbot-root";
+        root.setAttribute("aria-label", "JewelWise AI Assistant");
+        root.innerHTML = `
+            <button
+                type="button"
+                id="jwChatLauncher"
+                class="jw-chat-launcher"
+                aria-expanded="false"
+                aria-controls="jwChatPanel"
+                aria-label="Open JewelWise AI Jewellery Assistant">
+                <span class="jw-chat-launcher-icon" aria-hidden="true">&#10024;</span>
+                <span class="jw-chat-launcher-text">JewelWise AI</span>
+            </button>
+            <section
+                id="jwChatPanel"
+                class="jw-chat-panel"
+                role="dialog"
+                aria-modal="false"
+                aria-labelledby="jwChatTitle"
+                hidden>
+                <header class="jw-chat-header">
+                    <div class="jw-chat-brand">
+                        <span class="jw-chat-avatar" aria-hidden="true">JW</span>
+                        <div>
+                            <h2 id="jwChatTitle" class="jw-chat-title">JewelWise AI</h2>
+                            <span id="jwChatModeBadge" class="jw-chat-mode-badge">Jewellery Consultant</span>
+                        </div>
+                    </div>
+                    <div class="jw-chat-header-actions">
+                        <button type="button" id="jwChatClearBtn" class="jw-chat-icon-btn" title="Clear conversation" aria-label="Clear conversation">Clear</button>
+                        <button type="button" id="jwChatCloseBtn" class="jw-chat-icon-btn" title="Close assistant" aria-label="Close assistant">&times;</button>
+                    </div>
+                </header>
+
+                <div id="jwChatMessages" class="jw-chat-messages" aria-live="polite"></div>
+
+                <div id="jwChatTyping" class="jw-chat-typing" hidden>
+                    <span class="jw-typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+                    <span>Consulting JewelWise catalogue...</span>
+                </div>
+
+                <div id="jwChatErrorBar" class="jw-chat-error-bar" hidden>
+                    <span id="jwChatErrorText">Unable to reach JewelWise AI.</span>
+                    <button type="button" id="jwChatRetryBtn" class="jw-chat-retry-btn">Retry</button>
+                </div>
+
+                <form id="jwChatForm" class="jw-chat-form" novalidate>
+                    <label for="jwChatInput" class="sr-only">Ask JewelWise AI about jewellery, prices, materials, or trade-offs</label>
+                    <textarea
+                        id="jwChatInput"
+                        class="jw-chat-input"
+                        rows="1"
+                        maxlength="800"
+                        placeholder="Ask about rings, gold purity, budgets..."
+                        autocomplete="off"></textarea>
+                    <button type="submit" id="jwChatSendBtn" class="jw-chat-send-btn">Send</button>
+                </form>
+            </section>
+        `;
+
+        document.body.appendChild(root);
+
+        const launcherBtn = document.getElementById("jwChatLauncher");
+        const panel = document.getElementById("jwChatPanel");
+        const closeBtn = document.getElementById("jwChatCloseBtn");
+        const clearBtn = document.getElementById("jwChatClearBtn");
+        const modeBadge = document.getElementById("jwChatModeBadge");
+        const messagesEl = document.getElementById("jwChatMessages");
+        const typingEl = document.getElementById("jwChatTyping");
+        const errorBar = document.getElementById("jwChatErrorBar");
+        const errorTextEl = document.getElementById("jwChatErrorText");
+        const retryBtn = document.getElementById("jwChatRetryBtn");
+        const form = document.getElementById("jwChatForm");
+        const inputEl = document.getElementById("jwChatInput");
+        const sendBtn = document.getElementById("jwChatSendBtn");
+
+        let isSending = false;
+        let lastFailedMessage = "";
+        let historyTurns = [];
+        let messageRecords = [];
+
+        function persistSessionState() {
+            try {
+                const payload = {
+                    history: historyTurns.slice(-MAX_CHAT_HISTORY_TURNS),
+                    records: messageRecords.slice(-12)
+                };
+                window.sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(payload));
+            } catch (_err) {
+                // Ignore sessionStorage quota or private mode restrictions
+            }
+        }
+
+        function restoreSessionState() {
+            try {
+                const raw = window.sessionStorage.getItem(CHAT_STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed && Array.isArray(parsed.history)) {
+                    historyTurns = parsed.history
+                        .filter(t => t && (t.role === "user" || t.role === "assistant") && t.content)
+                        .slice(-MAX_CHAT_HISTORY_TURNS);
+                }
+                if (parsed && Array.isArray(parsed.records)) {
+                    messageRecords = parsed.records.slice(-12);
+                }
+            } catch (_err) {
+                historyTurns = [];
+                messageRecords = [];
+            }
+        }
+
+        function scrollToBottom() {
+            if (messagesEl) {
+                messagesEl.scrollTop = messagesEl.scrollHeight;
+            }
+        }
+
+        function setChatError(msg) {
+            if (!errorBar || !errorTextEl) return;
+            if (!msg) {
+                errorBar.hidden = true;
+                errorTextEl.textContent = "";
+                return;
+            }
+            errorTextEl.textContent = msg;
+            errorBar.hidden = false;
+        }
+
+        function setLoadingState(loading) {
+            isSending = Boolean(loading);
+            if (typingEl) typingEl.hidden = !isSending;
+            if (sendBtn) sendBtn.disabled = isSending;
+            if (inputEl) inputEl.disabled = isSending;
+            if (clearBtn) clearBtn.disabled = isSending;
+            if (isSending) scrollToBottom();
+        }
+
+        function updateModeIndicator(response) {
+            if (!modeBadge || !response) return;
+            const isGemini = response.aiPowered === true || response.mode === "gemini";
+            modeBadge.textContent = isGemini ? "Gemini AI" : "Catalogue Mode";
+            modeBadge.className = `jw-chat-mode-badge ${isGemini ? "is-gemini" : "is-fallback"}`;
+        }
+
+        function renderProductCardHtml(item) {
+            const product = item && item.product ? item.product : item;
+            if (!product || !product.id) return "";
+
+            const pid = String(product.id);
+            const name = product.name || "JewelWise Piece";
+            const category = product.category || "Jewellery";
+            const priceText = formatInrCurrency(product.price);
+            const imgUrl = sanitizeChatImageUrl(product.imageUrl);
+            const svgType = inferSvgTypeFromCategory(category);
+            const purityNote = normalizeChatPunctuation(
+                (item && item.materialIntegrityNote)
+                || product.purityKaratage
+                || (Array.isArray(product.materials) ? product.materials.join(" + ") : "")
+            );
+            const reasonText = normalizeChatPunctuation((item && item.reason) || "");
+            const scoreLabel = (item && typeof item.matchScore === "number")
+                ? `${Math.round(item.matchScore)}% ${item.tierLabel || "Match"}`
+                : ((item && item.matchTier === "comparison" && item.tierLabel) ? String(item.tierLabel) : "");
+            const shopUrl = `shop.html?q=${encodeURIComponent(pid)}`;
+            const canPreviewModal = Boolean(document.getElementById("productDetailsModal")) && isLoadedCatalogueProduct(pid);
+
+            return `
+                <article class="jw-chat-product-card">
+                    <div class="jw-chat-product-thumb ${imgUrl ? "" : "shop-svg-wrap"}">
+                        ${imgUrl
+                            ? `<img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(name)}" loading="lazy" data-jw-img="true" data-svg-fallback="${escapeHtml(svgType)}">`
+                            : getJewellerySVG(svgType)}
+                    </div>
+                    <div class="jw-chat-product-info">
+                        <div class="jw-chat-product-top">
+                            <span class="jw-chat-product-id">${escapeHtml(pid)} &bull; ${escapeHtml(category)}</span>
+                            ${scoreLabel ? `<span class="jw-chat-score-chip">${escapeHtml(scoreLabel)}</span>` : ""}
+                        </div>
+                        <h4 class="jw-chat-product-name">${escapeHtml(name)}</h4>
+                        <p class="jw-chat-product-price">${escapeHtml(priceText)}</p>
+                        ${purityNote ? `<p class="jw-chat-product-material">${escapeHtml(purityNote)}</p>` : ""}
+                        ${reasonText ? `<p class="jw-chat-product-reason">${escapeHtml(reasonText)}</p>` : ""}
+                        <div class="jw-chat-product-actions">
+                            <a href="${escapeHtml(shopUrl)}" class="jw-chat-product-link">View in Shop</a>
+                            ${canPreviewModal
+                                ? `<button type="button" class="jw-chat-product-modal-btn" data-chat-preview-id="${escapeHtml(pid)}">Quick View</button>`
+                                : ""}
+                        </div>
+                    </div>
+                </article>
+            `;
+        }
+
+        function renderWelcomeAndStarterChips() {
+            const welcomeDiv = document.createElement("div");
+            welcomeDiv.className = "jw-chat-bubble is-assistant is-welcome";
+            welcomeDiv.innerHTML = `
+                <p>${escapeHtml(CHAT_WELCOME_MESSAGE)}</p>
+                <div id="jwChatStarterChips" class="jw-chat-chips" role="group" aria-label="Suggested questions">
+                    ${CHAT_STARTER_PROMPTS.map(prompt => `
+                        <button type="button" class="jw-chat-chip" data-chat-prompt="${escapeHtml(prompt)}">${escapeHtml(prompt)}</button>
+                    `).join("")}
+                </div>
+            `;
+            messagesEl.appendChild(welcomeDiv);
+        }
+
+        function appendBubbleToDom(record) {
+            if (!record || !messagesEl) return;
+            const bubble = document.createElement("div");
+            bubble.className = `jw-chat-bubble ${record.role === "user" ? "is-user" : "is-assistant"}`;
+
+            if (record.role === "user") {
+                const p = document.createElement("p");
+                p.textContent = record.content || "";
+                bubble.appendChild(p);
+                messagesEl.appendChild(bubble);
+                return;
+            }
+
+            const resp = record.response || { reply: record.content || "" };
+            let html = `<div class="jw-chat-reply-text">${formatChatReplyHtml(resp.reply || record.content || "")}</div>`;
+
+            if (resp.notice) {
+                html += `<p class="jw-chat-notice">${escapeHtml(normalizeChatPunctuation(resp.notice))}</p>`;
+            }
+            if (resp.tradeoffSummary) {
+                html += `<div class="jw-chat-tradeoff-box"><strong>Trade-off Summary:</strong> ${escapeHtml(normalizeChatPunctuation(resp.tradeoffSummary))}</div>`;
+            }
+
+            const cardsSource = Array.isArray(resp.recommendedItems) && resp.recommendedItems.length > 0
+                ? resp.recommendedItems
+                : (Array.isArray(resp.suggestions) ? resp.suggestions : []);
+
+            if (cardsSource.length > 0) {
+                html += `<div class="jw-chat-product-list">${cardsSource.map(renderProductCardHtml).join("")}</div>`;
+            }
+
+            const links = Array.isArray(resp.quickLinks) ? resp.quickLinks : [];
+            if (links.length > 0) {
+                html += `<div class="jw-chat-quick-links">${links.slice(0, 3).map(link => `
+                    <a href="${escapeHtml(sanitizeChatNavUrl(link.url))}" class="jw-chat-quick-link">${escapeHtml(link.label || "Browse")}</a>
+                `).join("")}</div>`;
+            }
+
+            const followUps = Array.isArray(resp.followUpPrompts) ? resp.followUpPrompts : [];
+            if (followUps.length > 0) {
+                html += `<div class="jw-chat-chips jw-chat-followups">${followUps.slice(0, 3).map(fp => `
+                    <button type="button" class="jw-chat-chip" data-chat-prompt="${escapeHtml(fp)}">${escapeHtml(fp)}</button>
+                `).join("")}</div>`;
+            }
+
+            bubble.innerHTML = html;
+            messagesEl.appendChild(bubble);
+        }
+
+        function renderAllMessages() {
+            if (!messagesEl) return;
+            messagesEl.innerHTML = "";
+            renderWelcomeAndStarterChips();
+            messageRecords.forEach(appendBubbleToDom);
+            const lastAssistant = [...messageRecords].reverse().find(r => r.role === "assistant" && r.response);
+            if (lastAssistant && lastAssistant.response) {
+                updateModeIndicator(lastAssistant.response);
+            } else if (modeBadge) {
+                modeBadge.textContent = "Jewellery Consultant";
+                modeBadge.className = "jw-chat-mode-badge";
+            }
+            scrollToBottom();
+        }
+
+        function openPanel() {
+            if (!panel || !launcherBtn) return;
+            panel.hidden = false;
+            launcherBtn.setAttribute("aria-expanded", "true");
+            scrollToBottom();
+            if (inputEl && !inputEl.disabled && typeof inputEl.focus === "function") {
+                inputEl.focus();
+            }
+        }
+
+        function closePanel() {
+            if (!panel || !launcherBtn) return;
+            panel.hidden = true;
+            launcherBtn.setAttribute("aria-expanded", "false");
+        }
+
+        function togglePanel() {
+            if (!panel) return;
+            if (panel.hidden) {
+                openPanel();
+            } else {
+                closePanel();
+            }
+        }
+
+        async function handleSendMessage(rawMessage, options) {
+            const text = String(rawMessage || "").trim();
+            if (!text || isSending) return;
+
+            const isRetry = Boolean(options && options.isRetry);
+            setChatError("");
+            lastFailedMessage = "";
+
+            const historyBeforeSend = historyTurns.slice(-MAX_CHAT_HISTORY_TURNS);
+
+            if (!isRetry) {
+                const userRecord = { role: "user", content: text };
+                messageRecords.push(userRecord);
+                historyTurns.push({ role: "user", content: text });
+                if (historyTurns.length > MAX_CHAT_HISTORY_TURNS) {
+                    historyTurns = historyTurns.slice(-MAX_CHAT_HISTORY_TURNS);
+                }
+                appendBubbleToDom(userRecord);
+                persistSessionState();
+                if (inputEl) inputEl.value = "";
+            }
+
+            setLoadingState(true);
+
+            try {
+                const response = await sendChatApi(text, historyBeforeSend);
+                updateModeIndicator(response);
+
+                const assistantRecord = {
+                    role: "assistant",
+                    content: response.reply,
+                    response: response
+                };
+                messageRecords.push(assistantRecord);
+                historyTurns.push({ role: "assistant", content: response.reply });
+                if (historyTurns.length > MAX_CHAT_HISTORY_TURNS) {
+                    historyTurns = historyTurns.slice(-MAX_CHAT_HISTORY_TURNS);
+                }
+                appendBubbleToDom(assistantRecord);
+                persistSessionState();
+            } catch (error) {
+                lastFailedMessage = text;
+                const msg = toFriendlyApiError(
+                    error,
+                    "Unable to reach JewelWise AI. Please ensure Spring Boot (http://localhost:8080) is running and retry."
+                );
+                setChatError(msg);
+            } finally {
+                setLoadingState(false);
+                scrollToBottom();
+            }
+        }
+
+        function clearConversation() {
+            if (isSending) return;
+            historyTurns = [];
+            messageRecords = [];
+            lastFailedMessage = "";
+            setChatError("");
+            try {
+                window.sessionStorage.removeItem(CHAT_STORAGE_KEY);
+            } catch (_err) {
+                // Ignore storage errors
+            }
+            renderAllMessages();
+            if (inputEl && typeof inputEl.focus === "function") {
+                inputEl.focus();
+            }
+        }
+
+        restoreSessionState();
+        renderAllMessages();
+
+        if (launcherBtn) launcherBtn.addEventListener("click", togglePanel);
+        if (closeBtn) closeBtn.addEventListener("click", closePanel);
+        if (clearBtn) clearBtn.addEventListener("click", clearConversation);
+        if (retryBtn) {
+            retryBtn.addEventListener("click", function () {
+                if (lastFailedMessage) {
+                    handleSendMessage(lastFailedMessage, { isRetry: true });
+                }
+            });
+        }
+
+        if (messagesEl) {
+            messagesEl.addEventListener("click", function (event) {
+                const promptBtn = event.target.closest("[data-chat-prompt]");
+                if (promptBtn) {
+                    const prompt = promptBtn.getAttribute("data-chat-prompt");
+                    if (prompt) handleSendMessage(prompt);
+                    return;
+                }
+                const previewBtn = event.target.closest("[data-chat-preview-id]");
+                if (previewBtn) {
+                    const pid = previewBtn.getAttribute("data-chat-preview-id");
+                    if (pid) openProductDetailsModal(pid);
+                }
+            });
+        }
+
+        if (form) {
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                if (!inputEl) return;
+                handleSendMessage(inputEl.value);
+            });
+        }
+
+        if (inputEl) {
+            inputEl.addEventListener("keydown", function (event) {
+                if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    handleSendMessage(inputEl.value);
+                }
+            });
+        }
+
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && panel && !panel.hidden) {
+                closePanel();
+                if (launcherBtn && typeof launcherBtn.focus === "function") {
+                    launcherBtn.focus();
+                }
+            }
+        });
+    }
+
+    // ======================================
     // BOOTSTRAP
     // ======================================
 
@@ -2546,9 +3225,12 @@
         });
 
         const isCart = Boolean(document.getElementById("cartItems") && document.getElementById("cartSummary"));
-        if (!isCart) {
+        const isCheckout = Boolean(document.getElementById("checkoutForm") && document.getElementById("simulatedPaymentSection"));
+        if (!isCart && !isCheckout) {
             syncCartCount();
         }
+
+        initChatbotWidget();
 
         const isHome = Boolean(document.getElementById("homeCollectionGrid"));
         const isShop = Boolean(document.getElementById("shopProductGrid"));

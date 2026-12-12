@@ -6,18 +6,23 @@
 
     <title>Order Confirmation | JewelWise</title>
 
+    <meta name="description" content="Verify your confirmed JewelWise order details, payment status, purchased jewellery items, and delivery information.">
+
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
+    <a href="#mainContent" class="skip-link">Skip to main content</a>
+
     <!-- Navigation -->
     <header class="navbar">
+
         <a href="index.html" class="logo">
             Jewel<span>Wise</span>
         </a>
 
-        <nav>
+        <nav aria-label="Primary Navigation">
             <a href="index.html">Home</a>
             <a href="shop.html">Shop</a>
             <a href="recommend.html">Find Jewellery</a>
@@ -25,182 +30,114 @@
         </nav>
 
         <div class="nav-actions">
-            <button type="button"
-                    class="header-search-toggle"
-                    data-search-toggle
-                    aria-label="Open product search"
-                    aria-expanded="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <circle cx="10.8" cy="10.8" r="6.6"></circle>
-                    <path d="m16 16 4.5 4.5"></path>
-                </svg>
+            <button type="button" class="header-search-toggle" data-search-toggle aria-label="Open product search" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4.5 4.5"></path></svg>
                 <span>Search</span>
             </button>
-
-            <form class="header-search-form"
-                  data-header-search-form
-                  action="shop.html"
-                  hidden>
-                <input type="search"
-                       name="q"
-                       placeholder="Search jewellery..."
-                       aria-label="Search jewellery products">
+            <form class="header-search-form" data-header-search-form action="shop.html" hidden>
+                <input type="search" name="q" placeholder="Search jewellery..." aria-label="Search jewellery products">
                 <button type="submit">Go</button>
             </form>
-
             <a href="cart.html" class="cart-button">
                 Cart <span id="cartCount">0</span>
             </a>
         </div>
+
     </header>
 
-    <main>
+    <main id="mainContent" tabindex="-1">
 
         <div class="page-back-bar">
-            <button type="button"
-                    class="back-button"
-                    data-action="go-back">
+            <button type="button" class="back-button" data-action="go-back">
                 <span aria-hidden="true">&larr;</span> Back
             </button>
         </div>
 
-        <!-- Confirmation Hero -->
-        <section class="success-page-section">
-            <div class="success-hero-panel">
+        <!-- Order Confirmation Hero (populated strictly after backend verification) -->
+        <section class="recommend-section">
 
-                <p class="eyebrow" id="successEyebrow">
-                    THANK YOU FOR SHOPPING WITH US
-                </p>
+            <p id="successEyebrow" class="eyebrow">ORDER VERIFICATION</p>
 
-                <div class="success-check-badge"
-                     id="successStatusIcon"
-                     role="img"
-                     aria-label="Order confirmed"
-                     hidden>
-                    ✓
-                </div>
+            <h1 id="successHeroTitle">Checking Order Status...</h1>
 
-                <h1 id="successHeroTitle">
-                    Verifying Your Order...
-                </h1>
+            <p id="successHeroSubtitle">
+                Retrieving confirmed order details from JewelWise...
+            </p>
 
-                <p id="successHeroSubtitle">
-                    Please wait while we verify your order details.
-                </p>
+            <div id="successStatusIcon" class="success-check-badge" hidden aria-hidden="true">✓</div>
 
-            </div>
         </section>
 
-        <!-- Order Verification Error -->
-        <section class="success-content-wrap">
+        <!-- Verified Order Details -->
+        <section class="about success-page-section">
 
-            <div class="success-error-card"
-                 id="successErrorCard"
-                 hidden>
-
-                <h2 id="successErrorTitle">
-                    Unable to Verify Order
-                </h2>
-
-                <p id="successErrorMessage">
-                    Your order could not be verified.
-                </p>
-
+            <div id="successErrorCard" class="success-error-card" role="alert" hidden>
+                <h2 id="successErrorTitle">Order Confirmation Unavailable</h2>
+                <p id="successErrorMessage">We could not verify a confirmed order.</p>
                 <div class="success-actions-row">
-                    <a href="checkout.html"
-                       class="primary-button"
-                       id="successRetryCheckoutLink"
-                       hidden>
-                        Return to Checkout
-                    </a>
-
-                    <a href="shop.html" class="secondary-button">
-                        Continue Shopping
-                    </a>
+                    <a href="checkout.html" id="successRetryCheckoutLink" class="primary-button" hidden>Return to Checkout</a>
+                    <a href="cart.html" class="secondary-button">View Cart</a>
+                    <a href="shop.html" class="primary-button">Browse Shop</a>
                 </div>
-
             </div>
 
-            <!-- Confirmed Order Details -->
-            <div class="success-details-card"
-                 id="successDetailsCard"
-                 hidden>
+            <div id="successDetailsCard" class="success-details-card" hidden>
 
-                <h2>Order Summary</h2>
+                <h2>Order Details</h2>
 
                 <div class="success-meta-grid">
-
                     <div class="success-meta-item">
                         <span>Order ID</span>
                         <strong id="orderId">Loading...</strong>
                     </div>
-
                     <div class="success-meta-item">
                         <span>Order Status</span>
-                        <strong id="orderStatusDisplay">Checking...</strong>
+                        <strong id="orderStatusDisplay">—</strong>
                     </div>
-
                     <div class="success-meta-item">
                         <span>Payment Status</span>
                         <strong id="paymentStatus">Checking...</strong>
                     </div>
-
                     <div class="success-meta-item">
                         <span>Payment Method</span>
-                        <strong id="paymentMethodDisplay">-</strong>
+                        <strong id="paymentMethodDisplay">—</strong>
                     </div>
-
                     <div class="success-meta-item">
                         <span>Payment Reference</span>
-                        <strong id="paymentReferenceDisplay">-</strong>
+                        <strong id="paymentReferenceDisplay">—</strong>
                     </div>
-
                     <div class="success-meta-item">
                         <span>Order Date</span>
-                        <strong id="orderDateDisplay">-</strong>
+                        <strong id="orderDateDisplay">—</strong>
                     </div>
-
                 </div>
 
-                <div class="success-demo-note"
-                     id="paymentDemoNote"
-                     hidden>
+                <p id="paymentDemoNote" class="checkout-demo-note" hidden></p>
+
+                <h3>Purchased Jewellery</h3>
+
+                <div id="confirmedOrderItems" class="success-items-list">
+                    Your order details will appear here.
                 </div>
 
-                <div class="success-divider"></div>
-
-                <h3>Items Purchased</h3>
-
-                <div class="success-items-list"
-                     id="confirmedOrderItems">
-                    Your order items will appear here.
-                </div>
-
-                <div class="success-price-summary">
-
-                    <div class="success-price-row">
+                <div class="summary-rows success-totals-box">
+                    <div class="summary-row">
                         <span>Subtotal</span>
-                        <strong id="successSubtotal">₹0</strong>
+                        <span id="successSubtotal">₹0</span>
                     </div>
-
-                    <div class="success-price-row">
+                    <div class="summary-row">
                         <span>Delivery Fee</span>
-                        <strong id="successDeliveryFee">₹0</strong>
+                        <span id="successDeliveryFee">₹0</span>
                     </div>
-
-                    <div class="success-price-row success-grand-total">
-                        <span>Total Paid</span>
+                    <div class="summary-row summary-row-total">
+                        <strong>Total Paid</strong>
                         <strong id="successTotal">₹0</strong>
                     </div>
-
                 </div>
-
-                <div class="success-divider"></div>
 
                 <h3>Delivery Information</h3>
 
-                <div class="success-delivery-box"
-                     id="deliveryDetails">
+                <div id="deliveryDetails" class="success-delivery-box">
                     Your delivery information will appear here.
                 </div>
 
@@ -208,7 +145,6 @@
                     <a href="shop.html" class="primary-button">
                         Continue Shopping
                     </a>
-
                     <a href="index.html" class="secondary-button">
                         Back to Home
                     </a>
@@ -222,11 +158,25 @@
 
     <!-- Footer -->
     <footer>
-        <h2>JewelWise</h2>
+
+        <h2>Jewel<span>Wise</span></h2>
+
         <p>Find your style. Choose wisely.</p>
-        <p>© 2026 JewelWise. All rights reserved.</p>
+
+        <nav class="footer-links" aria-label="Footer Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+            <a href="cart.html">Cart</a>
+        </nav>
+
+        <p>&copy; 2026 JewelWise. All rights reserved.</p>
+
     </footer>
 
+    <script src="config.js"></script>
+    <script src="catalogue-api.js"></script>
     <script src="script.js"></script>
 
 </body>
