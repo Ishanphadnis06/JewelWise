@@ -1,46 +1,38 @@
-﻿# Environment variables and secrets
-.env
-.env.*
-!.env.example
-**/.env
-**/.env.*
-application-local.properties
-application-secret.properties
-secrets.*
-credentials*
-*.pem
-*.key
-*.p12
-*.jks
-
-# Java / Maven
-**/target/
+node_modules/
+build/
+dist/
+coverage/
+target/
+backend/target/
 *.class
-
-# Node.js
-**/node_modules/
-npm-debug.log*
-yarn-debug.log*
-pnpm-debug.log*
-
-# IDE and editor files
-.idea/
-.vscode/
-*.iml
-
-# Logs and temporary files
-*.log
-*.tmp
-*.temp
-*.swp
+*.jar
+*.war
+*.ear
 .DS_Store
 Thumbs.db
-
-# Backups and archives
-*.bak
-*.backup
-*.backup-*
+*.log
+.env*
+!.env.example
+application.properties
+application-local.properties
+application-*.properties
+!application-gemini.properties.example
+*.local.properties
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+backups/
+JewelWise-Phase1-Transfer/
 *.zip
 
-# Operating system files
-desktop.ini
+# Local backups and integration artifacts
+Currency-Fix-Backup/
+Tradeoff-Fix-Backup/
+Phase3-Integration-Backup/
+Phase4-Backup-*/
+*.backup
+*.backup-*
+*.bak

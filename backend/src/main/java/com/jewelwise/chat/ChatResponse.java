@@ -14,14 +14,30 @@ public record ChatResponse(
         List<RecommendedItem> recommendedItems,
         String tradeoffSummary,
         List<String> followUpPrompts,
-        String notice
+        String notice,
+        String intent,
+        String referenceProductId
 ) {
     public ChatResponse(
             String reply,
             List<ProductResponse> suggestions,
             List<QuickLink> quickLinks
     ) {
-        this(reply, suggestions, quickLinks, "fallback", "catalogue-fallback", List.of(), null, List.of(), null);
+        this(reply, suggestions, quickLinks, "fallback", "catalogue-fallback", List.of(), null, List.of(), null, null, null);
+    }
+
+    public ChatResponse(
+            String reply,
+            List<ProductResponse> suggestions,
+            List<QuickLink> quickLinks,
+            String mode,
+            String model,
+            List<RecommendedItem> recommendedItems,
+            String tradeoffSummary,
+            List<String> followUpPrompts,
+            String notice
+    ) {
+        this(reply, suggestions, quickLinks, mode, model, recommendedItems, tradeoffSummary, followUpPrompts, notice, null, null);
     }
 
     public ChatResponse {

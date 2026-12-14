@@ -447,6 +447,7 @@
 
     let lastFocusedElement = null;
     let activeModalProductId = null;
+    let lastViewedModalProductId = null;
 
     function openProductDetailsModal(productId) {
         if (typeof SAMPLE_PRODUCTS === "undefined") return;
@@ -457,6 +458,7 @@
         if (!product) return;
 
         activeModalProductId = product.id;
+        lastViewedModalProductId = product.id;
         lastFocusedElement = document.activeElement;
 
         const setText = (id, text) => {
@@ -2660,19 +2662,19 @@
     const CHAT_STORAGE_KEY = "jewelwise_ai_chat_history_v1";
     const MAX_CHAT_HISTORY_TURNS = 10;
     const CHAT_WELCOME_MESSAGE =
-        "Welcome to JewelWise AI! Ask me about any of our 70 pieces, INR pricing, solid gold vs. plated finishes, care tips, or how weighted trade-offs work.";
+        "Welcome to JewelWise AI! Ask about precious metals, diamonds & 4Cs, jewellery care, how JewelWise scoring & filters work, or our 70-piece catalogue.";
     const CHAT_STARTER_PROMPTS = [
         "Gold rings under ₹15,000",
-        "Office earrings under ₹2,000",
         "Solid gold vs gold-plated?",
-        "How do trade-offs work?",
-        "Show bestselling pendants"
+        "Why is platinum costlier than silver?",
+        "What are the 4Cs of diamonds?",
+        "How do recommendations work?"
     ];
 
     function sanitizeChatNavUrl(rawUrl) {
         if (!rawUrl || typeof rawUrl !== "string") return "shop.html";
         const trimmed = rawUrl.trim();
-        if (/^(index|shop|recommend|cart|checkout|success)\.html(\?[A-Za-z0-9_=&%.\-+]*)?$/.test(trimmed)) {
+        if (/^(index|shop|recommend|about|cart|checkout|success)\.html(\?[A-Za-z0-9_=&%.\-+]*)?$/.test(trimmed)) {
             return trimmed;
         }
         return "shop.html";
@@ -2713,7 +2715,61 @@
         return SAMPLE_PRODUCTS.some(p => p && p.id === productId);
     }
 
-    async function sendChatApi(messageText, historyTurns) {
+    function registerChatProductsInCatalogue(resp) {
+        if (!resp || typeof SAMPLE_PRODUCTS === "undefined" || !Array.isArray(SAMPLE_PRODUCTS)) {
+            return;
+        }
+        const items = [];
+        if (Array.isArray(resp.recommendedItems)) {
+            resp.recommendedItems.forEach(item => {
+                if (item && item.product) items.push(item.product);
+            });
+        }
+        if (Array.isArray(resp.suggestions)) {
+            resp.suggestions.forEach(p => {
+                if (p && p.id) items.push(p);
+            });
+        }
+        items.forEach(raw => {
+            if (!raw || !raw.id) return;
+            const pid = String(raw.id).trim();
+            if (!pid || SAMPLE_PRODUCTS.some(existing => existing && existing.id === pid)) return;
+            if (window.JewelWiseCatalogue && typeof window.JewelWiseCatalogue.toProduct === "function") {
+                SAMPLE_PRODUCTS.push(window.JewelWiseCatalogue.toProduct(raw));
+            }
+        });
+    }
+
+    function formatAssistantHistoryTurn(resp) {
+        const replyText = resp && typeof resp.reply === "string" ? resp.reply.trim() : "";
+        const items = [];
+        const seen = new Set();
+        const collect = (p) => {
+            if (!p || !p.id) return;
+            const pid = String(p.id).trim().toUpperCase();
+            if (!pid || seen.has(pid)) return;
+            seen.add(pid);
+            items.push({ id: pid, name: p.name ? String(p.name).trim() : "" });
+        };
+        if (resp && Array.isArray(resp.recommendedItems)) {
+            resp.recommendedItems.forEach(item => collect(item && item.product ? item.product : item));
+        }
+        if (resp && Array.isArray(resp.suggestions)) {
+            resp.suggestions.forEach(collect);
+        }
+        const missing = items.filter(it => !replyText.toUpperCase().includes(it.id));
+        if (missing.length === 0) {
+            return replyText.slice(0, 800);
+        }
+        const tag = `[Products shown: ${missing.map(it => it.name ? `${it.id} (${it.name})` : it.id).join(", ")}]`;
+        const maxReplyLen = Math.max(0, 800 - tag.length - 1);
+        const trimmedReply = replyText.length > maxReplyLen
+            ? replyText.slice(0, maxReplyLen).trimEnd()
+            : replyText;
+        return trimmedReply ? `${trimmedReply} ${tag}` : tag.slice(0, 800);
+    }
+
+    async function sendChatApi(messageText, historyTurns, contextProductId) {
         const payload = {
             message: String(messageText || "").trim().slice(0, 800),
             history: Array.isArray(historyTurns)
@@ -2723,6 +2779,9 @@
                     .map(t => ({ role: t.role, content: String(t.content).trim().slice(0, 800) }))
                 : []
         };
+        if (contextProductId && typeof contextProductId === "string" && contextProductId.trim()) {
+            payload.contextProductId = contextProductId.trim().toUpperCase().slice(0, 32);
+        }
 
         let timeoutId = null;
         const fetchOptions = {
@@ -2936,9 +2995,21 @@
                 || (Array.isArray(product.materials) ? product.materials.join(" + ") : "")
             );
             const reasonText = normalizeChatPunctuation((item && item.reason) || "");
-            const scoreLabel = (item && typeof item.matchScore === "number")
-                ? `${Math.round(item.matchScore)}% ${item.tierLabel || "Match"}`
-                : ((item && item.matchTier === "comparison" && item.tierLabel) ? String(item.tierLabel) : "");
+            const isSimilarTier = Boolean(
+                item && (item.matchTier === "similar" || (item.tierLabel && /similar/i.test(String(item.tierLabel))))
+            );
+            const isComparisonTier = Boolean(item && item.matchTier === "comparison");
+            let scoreLabel = "";
+            let scoreChipClass = "jw-chat-score-chip";
+            if (isSimilarTier) {
+                scoreLabel = String((item && item.tierLabel) || "Similar Alternative");
+                scoreChipClass += " is-similar";
+            } else if (isComparisonTier) {
+                scoreLabel = String((item && item.tierLabel) || "Comparison Example");
+                scoreChipClass += " is-comparison";
+            } else if (item && typeof item.matchScore === "number") {
+                scoreLabel = `${Math.round(item.matchScore)}% ${item.tierLabel || "Match"}`;
+            }
             const shopUrl = `shop.html?q=${encodeURIComponent(pid)}`;
             const canPreviewModal = Boolean(document.getElementById("productDetailsModal")) && isLoadedCatalogueProduct(pid);
 
@@ -2952,7 +3023,7 @@
                     <div class="jw-chat-product-info">
                         <div class="jw-chat-product-top">
                             <span class="jw-chat-product-id">${escapeHtml(pid)} &bull; ${escapeHtml(category)}</span>
-                            ${scoreLabel ? `<span class="jw-chat-score-chip">${escapeHtml(scoreLabel)}</span>` : ""}
+                            ${scoreLabel ? `<span class="${scoreChipClass}">${escapeHtml(scoreLabel)}</span>` : ""}
                         </div>
                         <h4 class="jw-chat-product-name">${escapeHtml(name)}</h4>
                         <p class="jw-chat-product-price">${escapeHtml(priceText)}</p>
@@ -2997,6 +3068,7 @@
             }
 
             const resp = record.response || { reply: record.content || "" };
+            registerChatProductsInCatalogue(resp);
             let html = `<div class="jw-chat-reply-text">${formatChatReplyHtml(resp.reply || record.content || "")}</div>`;
 
             if (resp.notice) {
@@ -3006,9 +3078,27 @@
                 html += `<div class="jw-chat-tradeoff-box"><strong>Trade-off Summary:</strong> ${escapeHtml(normalizeChatPunctuation(resp.tradeoffSummary))}</div>`;
             }
 
-            const cardsSource = Array.isArray(resp.recommendedItems) && resp.recommendedItems.length > 0
+            const rawCardsSource = Array.isArray(resp.recommendedItems) && resp.recommendedItems.length > 0
                 ? resp.recommendedItems
                 : (Array.isArray(resp.suggestions) ? resp.suggestions : []);
+
+            const isSimilarResp = resp.intent === "SIMILAR_PRODUCTS"
+                || rawCardsSource.some(item => item && item.matchTier === "similar");
+            const excludedRefId = (isSimilarResp && resp.referenceProductId)
+                ? String(resp.referenceProductId).trim().toUpperCase()
+                : "";
+            const seenCardIds = new Set();
+            const cardsSource = [];
+            rawCardsSource.forEach(item => {
+                const prod = item && item.product ? item.product : item;
+                if (!prod || !prod.id) return;
+                const pidUpper = String(prod.id).trim().toUpperCase();
+                if (!pidUpper || (excludedRefId && pidUpper === excludedRefId) || seenCardIds.has(pidUpper)) {
+                    return;
+                }
+                seenCardIds.add(pidUpper);
+                cardsSource.push(item);
+            });
 
             if (cardsSource.length > 0) {
                 html += `<div class="jw-chat-product-list">${cardsSource.map(renderProductCardHtml).join("")}</div>`;
@@ -3095,10 +3185,13 @@
             }
 
             setLoadingState(true);
+            const activeContextId = lastViewedModalProductId || null;
+            lastViewedModalProductId = null;
 
             try {
-                const response = await sendChatApi(text, historyBeforeSend);
+                const response = await sendChatApi(text, historyBeforeSend, activeContextId);
                 updateModeIndicator(response);
+                registerChatProductsInCatalogue(response);
 
                 const assistantRecord = {
                     role: "assistant",
@@ -3106,7 +3199,7 @@
                     response: response
                 };
                 messageRecords.push(assistantRecord);
-                historyTurns.push({ role: "assistant", content: response.reply });
+                historyTurns.push({ role: "assistant", content: formatAssistantHistoryTurn(response) });
                 if (historyTurns.length > MAX_CHAT_HISTORY_TURNS) {
                     historyTurns = historyTurns.slice(-MAX_CHAT_HISTORY_TURNS);
                 }

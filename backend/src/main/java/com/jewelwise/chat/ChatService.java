@@ -18,18 +18,30 @@ public class ChatService {
     private final ChatCatalogueService catalogueService;
     private final GeminiService geminiService;
     private final GeminiConfig geminiConfig;
+    private final JewelleryKnowledgeService knowledgeService;
 
     @Autowired
     public ChatService(
             ProductRepository products,
             ChatCatalogueService catalogueService,
             GeminiService geminiService,
-            GeminiConfig geminiConfig
+            GeminiConfig geminiConfig,
+            JewelleryKnowledgeService knowledgeService
     ) {
         this.products = products;
         this.catalogueService = catalogueService;
         this.geminiService = geminiService;
         this.geminiConfig = geminiConfig;
+        this.knowledgeService = knowledgeService;
+    }
+
+    public ChatService(
+            ProductRepository products,
+            ChatCatalogueService catalogueService,
+            GeminiService geminiService,
+            GeminiConfig geminiConfig
+    ) {
+        this(products, catalogueService, geminiService, geminiConfig, new JewelleryKnowledgeService());
     }
 
     public ChatService(ProductRepository products) {
@@ -37,6 +49,7 @@ public class ChatService {
         this.catalogueService = new ChatCatalogueService(products);
         this.geminiConfig = new GeminiConfig("", GeminiConfig.DEFAULT_MODEL);
         this.geminiService = new GeminiService(this.geminiConfig);
+        this.knowledgeService = new JewelleryKnowledgeService();
     }
 
     public ChatResponse respond(String rawMessage) {
@@ -57,7 +70,8 @@ public class ChatService {
         ChatCatalogueService.CatalogueContext ctx = catalogueService.buildContext(
                 msg,
                 sanitizedHistory,
-                geminiConfig.getMaxCatalogueCandidates()
+                geminiConfig.getMaxCatalogueCandidates(),
+                request != null ? request.contextProductId() : null
         );
 
         GeminiService.GeminiResult geminiResult = geminiService.generateConsultation(msg, sanitizedHistory, ctx);
@@ -90,30 +104,79 @@ public class ChatService {
         List<ChatResponse.RecommendedItem> recommendedItems = new ArrayList<>();
         Set<String> seenIds = new HashSet<>();
 
-        for (String rawId : output.selectedProductIds()) {
-            if (hydratedSuggestions.size() >= 4) break;
-            String normalizedId = rawId == null ? "" : rawId.trim().toUpperCase(Locale.ROOT);
-            if (normalizedId.isEmpty() || !seenIds.add(normalizedId)) continue;
+        Set<String> excludedIds = new HashSet<>();
+        for (String ex : prefs.excludedProductIds()) {
+            if (ex != null && !ex.isBlank()) {
+                excludedIds.add(ex.trim().toUpperCase(Locale.ROOT));
+            }
+        }
+        if (prefs.referenceProductId() != null) {
+            excludedIds.add(prefs.referenceProductId().trim().toUpperCase(Locale.ROOT));
+        }
 
-            ScoredProduct sp = ctx.allProductsById().get(normalizedId);
-            if (sp != null) {
-                ProductResponse p = sp.product();
-                hydratedSuggestions.add(p);
-                String geminiReason = output.productReasons().get(normalizedId);
-                String reason = (geminiReason != null && !geminiReason.isBlank()) ? geminiReason : sp.rationale();
-                // For general comparisons or non-discovery chats, never attach a fake "100% Exact Match" score badge
-                Double score = prefs.isComparisonIntent() ? null : sp.matchScore();
-                String tier = prefs.isComparisonIntent() ? "comparison" : sp.matchTier();
-                String tierLabel = prefs.isComparisonIntent() ? "Comparison Example" : sp.tierLabel();
-                recommendedItems.add(new ChatResponse.RecommendedItem(
-                        p,
-                        score,
-                        tier,
-                        tierLabel,
-                        reason,
-                        prefs.isComparisonIntent() ? null : sp.tradeoffNote(),
-                        sp.materialIntegrityNote()
-                ));
+        ScoredProduct refSp = prefs.referenceProductId() != null
+                ? ctx.allProductsById().get(prefs.referenceProductId().toUpperCase(Locale.ROOT))
+                : null;
+        ProductResponse refProduct = refSp != null ? refSp.product() : null;
+
+        boolean allowCatalogueCards = prefs.intent() == ChatIntent.PRODUCT_DISCOVERY
+                || prefs.isSimilarProductsIntent()
+                || prefs.isComparisonIntent()
+                || prefs.intent() == ChatIntent.BUYING_ADVICE
+                || prefs.intent() == ChatIntent.GENERAL_CONVERSATION
+                || !prefs.explicitProductIds().isEmpty();
+
+        if (allowCatalogueCards) {
+            for (String rawId : output.selectedProductIds()) {
+                if (hydratedSuggestions.size() >= 4) break;
+                String normalizedId = rawId == null ? "" : rawId.trim().toUpperCase(Locale.ROOT);
+                if (normalizedId.isEmpty() || excludedIds.contains(normalizedId) || !seenIds.add(normalizedId)) {
+                    continue;
+                }
+
+                ScoredProduct sp = ctx.allProductsById().get(normalizedId);
+                if (sp != null) {
+                    ProductResponse p = sp.product();
+                    if (prefs.isSimilarProductsIntent()
+                            && !catalogueService.matchesSimilarConstraints(prefs, refProduct, p)) {
+                        continue;
+                    }
+                    hydratedSuggestions.add(p);
+                    String geminiReason = output.productReasons().get(normalizedId);
+                    String reason = (geminiReason != null && !geminiReason.isBlank()) ? geminiReason : sp.rationale();
+                    // Never attach a fake "100% Exact Match" badge on comparisons or similarity alternatives
+                    Double score = (prefs.isComparisonIntent() || prefs.isSimilarProductsIntent()) ? null : sp.matchScore();
+                    String tier = prefs.isComparisonIntent()
+                            ? "comparison"
+                            : (prefs.isSimilarProductsIntent() ? "similar" : sp.matchTier());
+                    String tierLabel = prefs.isComparisonIntent()
+                            ? "Comparison Example"
+                            : (prefs.isSimilarProductsIntent() ? "Similar Alternative" : sp.tierLabel());
+                    recommendedItems.add(new ChatResponse.RecommendedItem(
+                            p,
+                            score,
+                            tier,
+                            tierLabel,
+                            reason,
+                            (prefs.isComparisonIntent() || prefs.isSimilarProductsIntent()) ? null : sp.tradeoffNote(),
+                            sp.materialIntegrityNote()
+                    ));
+                }
+            }
+        }
+
+        boolean replacedExcludedOrEmptySimilar = false;
+        if (prefs.isSimilarProductsIntent() && !ctx.topCandidates().isEmpty()) {
+            boolean geminiReturnedZeroValid = hydratedSuggestions.isEmpty();
+            if (geminiReturnedZeroValid || (hydratedSuggestions.size() < 2 && ctx.topCandidates().size() >= 2)) {
+                replacedExcludedOrEmptySimilar = geminiReturnedZeroValid;
+                for (ScoredProduct sp : ctx.topCandidates()) {
+                    if (hydratedSuggestions.size() >= 4) break;
+                    String pidUpper = sp.product().id().toUpperCase(Locale.ROOT);
+                    if (excludedIds.contains(pidUpper) || !seenIds.add(pidUpper)) continue;
+                    hydratedSuggestions.add(sp.product());
+                    recommendedItems.add(toSimilarItem(sp));
+                }
             }
         }
 
@@ -128,13 +191,32 @@ public class ChatService {
             }
         }
 
+        String finalReply = output.reply();
+        if (prefs.isSimilarProductsIntent() && replacedExcludedOrEmptySimilar && !hydratedSuggestions.isEmpty()) {
+            finalReply = buildSimilarReplyText(
+                    prefs,
+                    refProduct,
+                    recommendedItems
+            );
+        } else if (prefs.isSimilarProductsIntent() && hydratedSuggestions.isEmpty() && !output.selectedProductIds().isEmpty()) {
+            String targetCat = prefs.category() != null
+                    ? prefs.category()
+                    : (refProduct != null ? refProduct.category() : "catalogue");
+            String refLabel = refProduct != null
+                    ? (" besides **" + refProduct.name() + " (" + refProduct.id() + ")**")
+                    : "";
+            finalReply = "I checked all available **" + targetCat + "** in the JewelWise catalogue and could not find other alternatives matching those filters"
+                    + refLabel + ". Try widening your budget or removing a material filter to view more "
+                    + targetCat.toLowerCase(Locale.ROOT) + ".";
+        }
+
         List<ChatResponse.QuickLink> quickLinks = buildQuickLinks(prefs, hydratedSuggestions);
         List<String> followUps = !output.followUpPrompts().isEmpty()
                 ? output.followUpPrompts()
                 : defaultFollowUps(prefs, hydratedSuggestions);
 
         return new ChatResponse(
-                output.reply(),
+                finalReply,
                 hydratedSuggestions,
                 quickLinks,
                 "gemini",
@@ -142,7 +224,9 @@ public class ChatService {
                 recommendedItems,
                 output.tradeoffSummary(),
                 followUps,
-                null
+                null,
+                prefs.intent().name(),
+                prefs.referenceProductId()
         );
     }
 
@@ -162,7 +246,12 @@ public class ChatService {
             return buildComparisonFallbackResponse(msg, ctx, safeNotice);
         }
 
-        // 2. Direct Product ID lookup (when not comparing IDs)
+        // 2. Explicit SIMILAR_PRODUCTS intent MUST be handled BEFORE single-product ID lookup
+        if (prefs.isSimilarProductsIntent()) {
+            return buildSimilarProductsFallbackResponse(ctx, safeNotice);
+        }
+
+        // 3. Direct Product ID lookup (when not comparing IDs or searching for similar items)
         if (!prefs.explicitProductIds().isEmpty()) {
             String pid = prefs.explicitProductIds().get(0);
             ScoredProduct sp = ctx.allProductsById().get(pid.toUpperCase(Locale.ROOT));
@@ -179,49 +268,96 @@ public class ChatService {
                         "catalogue-fallback",
                         List.of(toRecommendedItem(sp)),
                         null,
-                        List.of("Find similar " + p.category().toLowerCase(Locale.ROOT), "Does " + p.id() + " qualify for free delivery?"),
-                        safeNotice
+                        List.of("Show similar " + p.category().toLowerCase(Locale.ROOT), "Does " + p.id() + " qualify for free delivery?"),
+                        safeNotice,
+                        prefs.intent().name(),
+                        p.id()
                 );
             }
         }
 
         // 3. Greeting / Help
-        if (lower.matches("^(hi|hello|hey|namaste|good morning|good evening|help|start).*") && lower.length() < 34) {
+        if (prefs.intent() == ChatIntent.GREETING
+                || (lower.matches("^(hi|hello|hey|namaste|good morning|good evening|good afternoon|help|start)[!.,?\\s]*$") && lower.length() < 34)) {
             return new ChatResponse(
-                    "Hello! I am the JewelWise Jewellery Assistant. I can search our 70-piece catalogue, compare metals honestly (Silver vs. Platinum, Solid Gold vs. Gold-Plated), check real prices in INR, or explain recommendation trade-offs. Try asking: \"Compare silver and platinum jewellery\" or \"Gold rings under ₹15,000\".",
+                    "Hello! I am the JewelWise Jewellery Assistant. I can answer general jewellery questions (gold karats, diamonds, gemstones, silver tarnish, care & buying tips), explain how JewelWise works, compare metals honestly, or search our 70-piece catalogue. Try asking: \"Why is platinum costlier than silver?\", \"What are the 4Cs of diamonds?\", or \"How do I get recommendations on JewelWise?\"",
                     List.of(),
                     List.of(
                             new ChatResponse.QuickLink("Browse All 70 Pieces", "shop.html"),
-                            new ChatResponse.QuickLink("Find My Jewellery", "recommend.html")
+                            new ChatResponse.QuickLink("Find My Jewellery", "recommend.html"),
+                            new ChatResponse.QuickLink("About JewelWise", "about.html")
                     ),
                     "fallback",
                     "catalogue-fallback",
                     List.of(),
                     null,
-                    List.of("Compare silver and platinum jewellery", "Solid gold vs gold-plated?", "Gold rings under ₹15,000"),
+                    List.of(
+                            "Why is platinum costlier than silver?",
+                            "How do I get recommendations on JewelWise?",
+                            "Gold rings under ₹15,000"
+                    ),
                     safeNotice
             );
         }
 
-        // 4. Trade-off / Recommendation methodology questions
-        if (catalogueService.containsAny(lower, "trade-off", "trade-offs", "tradeoff", "tradeoffs", "trade off", "trade offs", "how does jewelwise work", "scoring", "match score")) {
+        // 4. Structured Knowledge, Care, Buying Advice & JewelWise Help Centre
+        if (prefs.intent() == ChatIntent.JEWELLERY_KNOWLEDGE
+                || prefs.intent() == ChatIntent.JEWELLERY_CARE
+                || prefs.intent() == ChatIntent.BUYING_ADVICE
+                || prefs.intent() == ChatIntent.JEWELWISE_HELP) {
+            Optional<JewelleryKnowledgeService.KnowledgeAnswer> answerOpt =
+                    knowledgeService.findBestAnswer(msg, prefs.intent());
+            if (answerOpt.isPresent()) {
+                JewelleryKnowledgeService.KnowledgeAnswer ka = answerOpt.get();
+                return new ChatResponse(
+                        ka.reply(),
+                        List.of(),
+                        ka.quickLinks(),
+                        "fallback",
+                        "catalogue-fallback",
+                        List.of(),
+                        ka.tradeoffSummary(),
+                        ka.followUpPrompts(),
+                        safeNotice
+                );
+            }
+            if (prefs.intent() == ChatIntent.JEWELLERY_CARE && !prefs.materialsMentioned().isEmpty()) {
+                String curMaterial = prefs.materialsMentioned().get(0);
+                return new ChatResponse(
+                        explainMaterialOverview(curMaterial),
+                        List.of(),
+                        List.of(new ChatResponse.QuickLink("Browse " + curMaterial + " in Shop", "shop.html?q=" + encode(curMaterial))),
+                        "fallback",
+                        "catalogue-fallback",
+                        List.of(),
+                        null,
+                        List.of("How do I clean sterling silver?", "How do I clean my diamond ring?", "Why does silver tarnish?"),
+                        safeNotice
+                );
+            }
+            return knowledgeService.buildClarificationResponse(msg, prefs.intent(), safeNotice);
+        }
+
+        // 5. Trade-off / Recommendation methodology questions (without an explicit Help Centre topic match)
+        if (catalogueService.containsAny(lower, "trade-off", "trade-offs", "tradeoff", "tradeoffs", "trade off", "trade offs", "how does jewelwise work", "scoring", "match score")
+                && !prefs.hasActiveScoringCriteria()) {
             return new ChatResponse(
                     "JewelWise evaluates every piece across 5 weighted criteria: Budget (30%), Category (25%), Material (20%), Outfit (15%), and Usage Type (10%).\n"
                             + "• Exact Match (100%): satisfies all active preferences.\n"
                             + "• Close Match (70–99%): meets most criteria with minor compromises (e.g., slight budget stretch or related category like Ring ↔ Band).\n"
-                            + "• Alternative (<70%): stays visible so you can compare trade-offs honestly instead of seeing zero results. You can also mark criteria as Essential in Find Jewellery.",
+                            + "• Alternative (<70%): stays visible so you can compare trade-offs honestly instead of seeing zero results. Leave secondary fields on \"Any\" in Find Jewellery to focus scoring on your top priorities.",
                     List.of(),
                     List.of(new ChatResponse.QuickLink("Open Preference Finder", "recommend.html")),
                     "fallback",
                     "catalogue-fallback",
                     List.of(),
                     "Budget carries the highest weight (30%), followed by Category (25%) and Material (20%).",
-                    List.of("Gold rings under ₹15,000", "Office earrings under ₹2,000"),
+                    List.of("How do I get better recommendations?", "Gold rings under ₹15,000"),
                     safeNotice
             );
         }
 
-        // 5. Delivery / Cart / Payment questions
+        // 6. Delivery / Cart / Payment questions
         if (catalogueService.containsAny(lower, "delivery", "shipping", "cod", "cash on delivery", "payment", "pay")) {
             return new ChatResponse(
                     "JewelWise offers free insured delivery on orders of ₹2,000 or more (₹99 standard delivery below ₹2,000). At checkout, you can test our simulated academic payment flow with UPI, Card, NetBanking, or Cash on Delivery—no real financial transaction occurs.",
@@ -239,7 +375,7 @@ public class ChatService {
             );
         }
 
-        // 6. Single-material care / overview question (not product search, not comparison)
+        // 7. Single-material care / overview question (not product search, not comparison)
         if (prefs.intent() == ChatIntent.GENERAL_CONVERSATION && !prefs.materialsMentioned().isEmpty()) {
             String curMaterial = prefs.materialsMentioned().get(0);
             return new ChatResponse(
@@ -256,6 +392,26 @@ public class ChatService {
                     List.of("Compare " + curMaterial.toLowerCase(Locale.ROOT) + " and gold", "Show " + curMaterial.toLowerCase(Locale.ROOT) + " rings"),
                     safeNotice
             );
+        }
+
+        // 8. General knowledge match even when a question arrived as GENERAL_CONVERSATION
+        if (prefs.intent() == ChatIntent.GENERAL_CONVERSATION) {
+            Optional<JewelleryKnowledgeService.KnowledgeAnswer> answerOpt =
+                    knowledgeService.findBestAnswer(msg, prefs.intent());
+            if (answerOpt.isPresent()) {
+                JewelleryKnowledgeService.KnowledgeAnswer ka = answerOpt.get();
+                return new ChatResponse(
+                        ka.reply(),
+                        List.of(),
+                        ka.quickLinks(),
+                        "fallback",
+                        "catalogue-fallback",
+                        List.of(),
+                        ka.tradeoffSummary(),
+                        ka.followUpPrompts(),
+                        safeNotice
+                );
+            }
         }
 
         // 7. Categories overview
@@ -283,7 +439,8 @@ public class ChatService {
 
         // 8. Query real MySQL catalogue with exact discovery filters first
         List<ProductResponse> strictMatches = List.of();
-        if (prefs.hasActiveScoringCriteria() || prefs.audience() != null || prefs.minBudget() != null) {
+        if (prefs.intent() == ChatIntent.PRODUCT_DISCOVERY
+                && (prefs.hasActiveScoringCriteria() || prefs.audience() != null || prefs.minBudget() != null)) {
             String sort = prefs.luxuryRequested() ? "price_desc" : "price_asc";
             strictMatches = products.search(
                     null,
@@ -640,6 +797,145 @@ public class ChatService {
         return pair.get(0) + "|" + pair.get(1);
     }
 
+    private ChatResponse buildSimilarProductsFallbackResponse(
+            ChatCatalogueService.CatalogueContext ctx,
+            String safeNotice
+    ) {
+        ChatCatalogueService.ExtractedPreferences prefs = ctx.preferences();
+        String refId = prefs.referenceProductId();
+        ScoredProduct refSp = refId != null ? ctx.allProductsById().get(refId.toUpperCase(Locale.ROOT)) : null;
+        ProductResponse refProduct = refSp != null ? refSp.product() : null;
+
+        // If the user explicitly asked for a product ID that doesn't exist in the catalogue
+        if (!prefs.explicitProductIds().isEmpty() && refProduct == null) {
+            String unknownId = prefs.explicitProductIds().get(0);
+            return new ChatResponse(
+                    "I couldn't find a product with ID **" + unknownId + "** in our 70-piece JewelWise catalogue. Please check the product ID or name (for example, `NEC-001` or `Golden Halo Necklace`) and I will show similar pieces.",
+                    List.of(),
+                    List.of(
+                            new ChatResponse.QuickLink("Browse Full Catalogue", "shop.html"),
+                            new ChatResponse.QuickLink("Find Jewellery", "recommend.html")
+                    ),
+                    "fallback",
+                    "catalogue-fallback",
+                    List.of(),
+                    null,
+                    List.of("Show similar necklaces to NEC-001", "Browse rings under ₹15,000"),
+                    safeNotice,
+                    ChatIntent.SIMILAR_PRODUCTS.name(),
+                    null
+            );
+        }
+
+        String targetCategory = prefs.category() != null
+                ? prefs.category()
+                : (refProduct != null ? refProduct.category() : null);
+
+        // Neither a prior reference product nor a target category was supplied -> ask a brief clarifying question
+        if (refProduct == null && targetCategory == null) {
+            return new ChatResponse(
+                    "Which piece or category would you like similar alternatives for? You can share a product name, a Product ID (such as `NEC-001` or `RIN-005`), or ask for a category like **\"Show similar necklaces\"**.",
+                    List.of(),
+                    List.of(
+                            new ChatResponse.QuickLink("Browse All 70 Pieces", "shop.html"),
+                            new ChatResponse.QuickLink("Find My Jewellery", "recommend.html")
+                    ),
+                    "fallback",
+                    "catalogue-fallback",
+                    List.of(),
+                    null,
+                    List.of("Show similar necklaces to NEC-001", "Gold rings under ₹15,000"),
+                    safeNotice,
+                    ChatIntent.SIMILAR_PRODUCTS.name(),
+                    null
+            );
+        }
+
+        List<ScoredProduct> topSimilar = ctx.topCandidates().stream().limit(4).toList();
+        if (topSimilar.isEmpty()) {
+            String catLabel = targetCategory != null ? targetCategory : "catalogue";
+            String refLabel = refProduct != null ? (" besides **" + refProduct.name() + " (" + refProduct.id() + ")**") : "";
+            return new ChatResponse(
+                    "I checked all available **" + catLabel + "** in the JewelWise catalogue and could not find other alternatives matching those filters" + refLabel + ". Try removing a strict budget or material filter, or browse the full " + catLabel.toLowerCase(Locale.ROOT) + " collection.",
+                    List.of(),
+                    buildQuickLinks(prefs, List.of()),
+                    "fallback",
+                    "catalogue-fallback",
+                    List.of(),
+                    null,
+                    targetCategory != null
+                            ? List.of("Show all " + targetCategory.toLowerCase(Locale.ROOT), "Compare silver and platinum jewellery")
+                            : List.of("Browse all 70 pieces", "Gold rings under ₹15,000"),
+                    safeNotice,
+                    ChatIntent.SIMILAR_PRODUCTS.name(),
+                    refId
+            );
+        }
+
+        List<ProductResponse> productsList = topSimilar.stream().map(ScoredProduct::product).toList();
+        List<ChatResponse.RecommendedItem> items = topSimilar.stream().map(this::toSimilarItem).toList();
+        String reply = buildSimilarReplyText(prefs, refProduct, items);
+
+        List<String> followUps = new ArrayList<>();
+        if (refProduct != null && !productsList.isEmpty()) {
+            followUps.add("Compare " + refProduct.id() + " vs " + productsList.get(0).id());
+        } else if (productsList.size() >= 2) {
+            followUps.add("Compare " + productsList.get(0).id() + " vs " + productsList.get(1).id());
+        }
+        String catLower = targetCategory != null ? targetCategory.toLowerCase(Locale.ROOT) : "pieces";
+        if (prefs.material() == null) {
+            followUps.add("Show similar " + catLower + " in 925 Silver");
+        }
+        followUps.add("Which of these suit daily wear?");
+
+        return new ChatResponse(
+                reply,
+                productsList,
+                buildQuickLinks(prefs, productsList),
+                "fallback",
+                "catalogue-fallback",
+                items,
+                null,
+                followUps.stream().limit(3).toList(),
+                safeNotice,
+                ChatIntent.SIMILAR_PRODUCTS.name(),
+                refId
+        );
+    }
+
+    private String buildSimilarReplyText(
+            ChatCatalogueService.ExtractedPreferences prefs,
+            ProductResponse refProduct,
+            List<ChatResponse.RecommendedItem> items
+    ) {
+        String catLabel = prefs.category() != null
+                ? prefs.category().toLowerCase(Locale.ROOT)
+                : (refProduct != null ? refProduct.category().toLowerCase(Locale.ROOT) : "pieces");
+
+        StringBuilder sb = new StringBuilder();
+        if (refProduct != null) {
+            sb.append("Here ").append(items.size() == 1 ? "is 1 similar " : "are " + items.size() + " similar ")
+                    .append(catLabel)
+                    .append(" to **").append(refProduct.name()).append(" (").append(refProduct.id()).append(")** ")
+                    .append("(excluding ").append(refProduct.id()).append("), ranked by material, finish, design style, occasion fit, and price:\n");
+        } else {
+            sb.append("Here are ").append(items.size()).append(" ").append(catLabel)
+                    .append(" from the JewelWise catalogue across styles and price tiers—share an item ID or name for closer alternatives:\n");
+        }
+
+        for (ChatResponse.RecommendedItem item : items) {
+            ProductResponse p = item.product();
+            sb.append("• **").append(p.name()).append(" (").append(p.id()).append(")** — ₹")
+                    .append(catalogueService.formatInr(p.price()))
+                    .append(" (").append(item.materialIntegrityNote()).append(")");
+            if (item.reason() != null && !item.reason().isBlank()) {
+                sb.append(": ").append(item.reason());
+            }
+            sb.append("\n");
+        }
+        return sb.toString().trim();
+    }
+
     private ChatResponse.RecommendedItem toRecommendedItem(ScoredProduct sp) {
         return new ChatResponse.RecommendedItem(
                 sp.product(),
@@ -648,6 +944,18 @@ public class ChatService {
                 sp.tierLabel(),
                 sp.rationale(),
                 sp.tradeoffNote(),
+                sp.materialIntegrityNote()
+        );
+    }
+
+    private ChatResponse.RecommendedItem toSimilarItem(ScoredProduct sp) {
+        return new ChatResponse.RecommendedItem(
+                sp.product(),
+                null,
+                "similar",
+                "Similar Alternative",
+                sp.rationale(),
+                null,
                 sp.materialIntegrityNote()
         );
     }
