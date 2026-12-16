@@ -1,0 +1,67 @@
+{
+  "packageName": "JewelWise-Phase3-Chatbot-Knowledge-Help-Transfer",
+  "exportOnly": false,
+  "fileCount": 9,
+  "files": [
+    {
+      "path": "backend/src/main/java/com/jewelwise/chat/JewelleryKnowledgeService.java",
+      "sizeBytes": 61268,
+      "sha256": "4bcb7ee574b1a2127754863f930b8e3364014ebf748e0f9d9025dd7fd64c94fa",
+      "description": "Structured precious-metal, gemstone, care, buying, terminology, and verified JewelWise Help Centre knowledge service with confidence scoring and clarification fallback."
+    },
+    {
+      "path": "backend/src/main/java/com/jewelwise/chat/ChatCatalogueService.java",
+      "sizeBytes": 61021,
+      "sha256": "791459ca13b06767c68410dbc37b417cc4309178ced63feda86f13bc685c84c2",
+      "description": "Extended ChatIntent classifier (JEWELLERY_KNOWLEDGE, JEWELLERY_CARE, BUYING_ADVICE, JEWELWISE_HELP, GREETING) preserving Phase 2 ordered comparisons, follow-ups, and zero-card non-catalogue routing."
+    },
+    {
+      "path": "backend/src/main/java/com/jewelwise/chat/ChatService.java",
+      "sizeBytes": 46718,
+      "sha256": "e17a56900779a67a9aca966ebc10c7492db4d7851ed73a1c06343ad92fa2a962",
+      "description": "Integrated JewelleryKnowledgeService fallback routing, verified Help Centre explanations, clarification prompts, and Phase 2 dual-material / product ID comparison support."
+    },
+    {
+      "path": "backend/src/main/java/com/jewelwise/chat/GeminiService.java",
+      "sizeBytes": 22350,
+      "sha256": "f212f14c8d5b829088921a883af28e9306a9cb421db0c8f207d79b94c0e4e8f4",
+      "description": "Updated Gemini system instructions covering general jewellery knowledge, care, buying advice, verified JewelWise Help Centre facts, comparisons, and strict no-hallucination rules."
+    },
+    {
+      "path": "backend/src/main/java/com/jewelwise/chat/GeminiConfig.java",
+      "sizeBytes": 3068,
+      "sha256": "77e4ddae9315f425e94320c97b4da14ce7ff8d36ec25f0b7d220de453b7f92cf",
+      "description": "Bounded Gemini configuration with 28000ms request timeout and header-only API key delivery."
+    },
+    {
+      "path": "backend/src/main/resources/application-gemini.properties.example",
+      "sizeBytes": 574,
+      "sha256": "3a798b4c7539419697635ec863ece7c440f46fbccd3fd33c651a202def6a039c",
+      "description": "Additive Spring Boot Gemini configuration template matching the 28000ms request timeout."
+    },
+    {
+      "path": "backend/src/test/java/com/jewelwise/chat/ChatChatbotTests.java",
+      "sizeBytes": 31829,
+      "sha256": "f3de9154c44d069294ae0dce1476027cb01ba9224d111771ae66638b929aa0d6",
+      "description": "Expanded JUnit 5 suite covering general jewellery knowledge, care, offline Help Centre responses, ambiguity clarification, and all Phase 2 comparison/discovery/timeout tests."
+    },
+    {
+      "path": "frontend/script.js",
+      "sizeBytes": 154429,
+      "sha256": "4b16338ca22db0055446dc8e4e644f5b4cb9139bc8fd910f9794edbbf9b7e6c0",
+      "description": "Chatbot UI with 35000ms AbortController timeout, about.html quick-link sanitization, updated starter chips, mojibake normalization, and zero-card informational rendering."
+    },
+    {
+      "path": "frontend/test/chat.test.js",
+      "sizeBytes": 27563,
+      "sha256": "b14a4c8bf40f98b9e04379629c82836333c292031f8fc4a915b402fbba01b67b",
+      "description": "Expanded 5-suite Node chatbot integration test suite verifying general knowledge, Help Centre links, comparisons, XSS/URL hygiene, and retry/clear flows."
+    }
+  ],
+  "excludedProtected": [
+    "GEMINI_API_KEY and local application.properties / .env files",
+    "Database schemas, credentials, and MySQL dumps",
+    "node_modules/, dist/, target/, and build outputs",
+    "Product images and unmodified project files"
+  ]
+}

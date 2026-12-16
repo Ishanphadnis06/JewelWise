@@ -1,0 +1,19 @@
+{
+  "package": "JewelWise-Final-Audit-Fix.zip",
+  "targetRoot": "C:\\Users\\ASUS\\OneDrive\\Desktop\\JewelWise-final\\JewelWise\\JewelWise-Integrated",
+  "fileCount": 2,
+  "files": [
+    {
+      "path": ".gitignore",
+      "sizeBytes": 364,
+      "sha256": "ef1e30e5f27144c6ce288814c043229ecf759d46436e2cc4801ba6387db9e52f",
+      "description": "Expanded GitHub ignore rules covering Maven targets, compiled Java classes, local Spring Boot properties/secrets, IDE folders, OS metadata, and backup/transfer archives."
+    },
+    {
+      "path": "backend/src/main/java/com/jewelwise/HelloController.java",
+      "sizeBytes": 1642,
+      "sha256": "0250a14902e42d9b0bd7dd828ab236fcf698f1b185fee6138bbfee1ca64e6dfa",
+      "description": "Sanitizes /api/health HTTP 503 error response to avoid exposing internal JDBC/SQL exception details while logging safely server-side."
+    }
+  ]
+}

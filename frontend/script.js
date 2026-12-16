@@ -1323,35 +1323,122 @@
         const previewImage = document.getElementById("previewImage");
         const analyzeButton = document.getElementById("analyzeOutfitBtn");
 
-        if (!cameraInput || !galleryInput || !previewImage || !analyzeButton) {
+        if (!previewImage || !analyzeButton || (!cameraInput && !galleryInput)) {
             return;
         }
 
+        if (analyzeButton.getAttribute("data-outfit-preview-bound") === "true") {
+            return;
+        }
+        analyzeButton.setAttribute("data-outfit-preview-bound", "true");
+
         let currentImageUrl = null;
+        let hasSelectedImage = false;
+        analyzeButton.disabled = true;
+
+        function getOrCreateOutfitNotice() {
+            let noticeEl = document.getElementById("outfitMatcherNotice");
+            if (noticeEl) {
+                return noticeEl;
+            }
+            const container = analyzeButton.parentElement || previewImage.parentElement;
+            if (!container || typeof document.createElement !== "function" || typeof container.appendChild !== "function") {
+                return null;
+            }
+            noticeEl = document.createElement("div");
+            noticeEl.id = "outfitMatcherNotice";
+            noticeEl.className = "sample-disclaimer-banner";
+            noticeEl.setAttribute("role", "status");
+            noticeEl.setAttribute("aria-live", "polite");
+            noticeEl.hidden = true;
+            container.appendChild(noticeEl);
+            return noticeEl;
+        }
+
+        function setOutfitMatcherMessage(message, isWarning) {
+            const noticeEl = getOrCreateOutfitNotice();
+            if (!noticeEl) return;
+            if (!message) {
+                noticeEl.hidden = true;
+                noticeEl.textContent = "";
+                noticeEl.className = "sample-disclaimer-banner";
+                return;
+            }
+            noticeEl.hidden = false;
+            noticeEl.className = isWarning
+                ? "jw-status-banner is-warning"
+                : "sample-disclaimer-banner";
+            noticeEl.textContent = message;
+        }
+
+        function clearOutfitPreviewState() {
+            hasSelectedImage = false;
+            analyzeButton.disabled = true;
+        }
 
         function showOutfitPreview(file) {
-            if (!file) return;
-
-            if (!file.type.startsWith("image/")) {
+            if (!file) {
+                if (!hasSelectedImage) {
+                    clearOutfitPreviewState();
+                }
                 return;
             }
 
-            if (currentImageUrl) {
+            if (!file.type || !file.type.startsWith("image/")) {
+                if (!hasSelectedImage) {
+                    clearOutfitPreviewState();
+                }
+                setOutfitMatcherMessage("Please choose a valid image file to preview your outfit.", true);
+                return;
+            }
+
+            if (currentImageUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
                 URL.revokeObjectURL(currentImageUrl);
             }
 
-            currentImageUrl = URL.createObjectURL(file);
+            currentImageUrl = (typeof URL !== "undefined" && typeof URL.createObjectURL === "function")
+                ? URL.createObjectURL(file)
+                : "";
+
+            if (!currentImageUrl) {
+                clearOutfitPreviewState();
+                setOutfitMatcherMessage("Unable to preview the selected image in this browser.", true);
+                return;
+            }
+
+            hasSelectedImage = true;
             previewImage.src = currentImageUrl;
             previewImage.style.display = "block";
             analyzeButton.disabled = false;
+            setOutfitMatcherMessage("");
         }
 
-        cameraInput.addEventListener("change", function () {
-            showOutfitPreview(this.files[0]);
-        });
+        if (cameraInput) {
+            cameraInput.addEventListener("change", function () {
+                const file = this.files && this.files[0];
+                showOutfitPreview(file);
+            });
+        }
 
-        galleryInput.addEventListener("change", function () {
-            showOutfitPreview(this.files[0]);
+        if (galleryInput) {
+            galleryInput.addEventListener("change", function () {
+                const file = this.files && this.files[0];
+                showOutfitPreview(file);
+            });
+        }
+
+        analyzeButton.addEventListener("click", function () {
+            const hasPreviewSrc = Boolean(previewImage.src || (typeof previewImage.getAttribute === "function" && previewImage.getAttribute("src")));
+            if (!hasSelectedImage || !currentImageUrl || !hasPreviewSrc) {
+                clearOutfitPreviewState();
+                setOutfitMatcherMessage("Please capture or upload an outfit photo first to preview it.", true);
+                return;
+            }
+
+            setOutfitMatcherMessage(
+                "Outfit image preview is available above, but automated AI outfit recognition is not currently implemented. Please use the Preference Finder above to select your outfit style, budget, category, material, and occasion to receive jewellery recommendations.",
+                false
+            );
         });
     }
 
