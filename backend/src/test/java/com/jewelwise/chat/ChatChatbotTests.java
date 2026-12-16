@@ -710,7 +710,7 @@ class ChatChatbotTests {
             // Reference product MUST NOT appear in suggestions, recommendedItems, or duplicate cards
             assertTrue(simResp.suggestions().stream().noneMatch(p -> "NEC-001".equalsIgnoreCase(p.id())),
                     "NEC-001 must NEVER be repeated in suggestions for: " + prompt);
-            assertEquals(4, simResp.suggestions().stream().map(com.jewelwise.product.ProductResponse::id).distinct().count(),
+            assertEquals(4, simResp.suggestions().stream().map(ProductResponse::id).distinct().count(),
                     "Returned suggestions must all have unique IDs");
             assertTrue(simResp.suggestions().stream().allMatch(p -> "Necklaces".equalsIgnoreCase(p.category())),
                     "All similar alternatives must stay within Necklaces category");
@@ -726,7 +726,7 @@ class ChatChatbotTests {
             assertFalse(simResp.reply().contains("100% Exact Match"));
 
             // Gold-tone / plated necklaces should rank above unrelated Silver/Pearl necklaces
-            List<String> returnedIds = simResp.suggestions().stream().map(com.jewelwise.product.ProductResponse::id).toList();
+            List<String> returnedIds = simResp.suggestions().stream().map(ProductResponse::id).toList();
             assertTrue(returnedIds.contains("NEC-002") || returnedIds.contains("NEC-003"),
                     "Closest gold-plated necklaces (NEC-002 / NEC-003) should appear in top alternatives: " + returnedIds);
         }

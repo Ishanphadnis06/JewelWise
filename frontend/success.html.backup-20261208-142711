@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Order Confirmed | JewelWise</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Navigation -->
+    <header class="navbar">
+
+        <a href="index.html" class="logo">
+            Jewel<span>Wise</span>
+        </a>
+
+        <nav>
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+        </nav>
+
+        <div class="nav-actions">
+            <button type="button" class="header-search-toggle" data-search-toggle aria-label="Open product search" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                <span>Search</span>
+            </button>
+            <form class="header-search-form" data-header-search-form action="shop.html" hidden>
+                <input type="search" name="q" placeholder="Search jewellery..." aria-label="Search jewellery products">
+                <button type="submit">Go</button>
+            </form>
+            <a href="cart.html" class="cart-button">
+                Cart <span id="cartCount">0</span>
+            </a>
+        </div>
+
+    </header>
+
+    <main>
+
+        <div class="page-back-bar">
+            <button type="button" class="back-button" data-action="go-back">
+                <span aria-hidden="true">&larr;</span> Back
+            </button>
+        </div>
+
+        <!-- Order Confirmation -->
+        <section class="recommend-section">
+
+            <p class="eyebrow">THANK YOU FOR SHOPPING WITH US</p>
+
+            <h1>Your Order is Confirmed!</h1>
+
+            <p>
+                Thank you for choosing JewelWise.
+                We hope you love your jewellery!
+            </p>
+
+            <h2>✓</h2>
+
+        </section>
+
+        <!-- Order Details -->
+        <section class="about">
+
+            <h2>Order Details</h2>
+
+            <p>
+                Order ID:
+                <strong id="orderId">Loading...</strong>
+            </p>
+
+            <p>
+                Payment Status:
+                <strong id="paymentStatus">Checking...</strong>
+            </p>
+
+            <div id="confirmedOrderItems">
+                Your order details will appear here.
+            </div>
+
+            <h3>
+                Total Paid:
+                <span id="successTotal">₹0</span>
+            </h3>
+
+            <h2>Delivery Information</h2>
+
+            <div id="deliveryDetails">
+                Your delivery information will appear here.
+            </div>
+
+            <a href="shop.html" class="primary-button">
+                Continue Shopping
+            </a>
+
+            <a href="index.html" class="primary-button">
+                Back to Home
+            </a>
+
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer>
+
+        <h2>JewelWise</h2>
+
+        <p>Find your style. Choose wisely.</p>
+
+        <p>© 2026 JewelWise. All rights reserved.</p>
+
+    </footer>
+
+    <script src="script.js"></script>
+
+</body>
+</html>

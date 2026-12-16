@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Account | JewelWise</title>
+
+    <meta name="description" content="Sign in or create your JewelWise customer account to track order history, manage jewellery preferences, edit delivery details, and view order notifications.">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <a href="#mainContent" class="skip-link">Skip to main content</a>
+
+    <header class="navbar">
+
+        <a href="index.html" class="logo">
+            Jewel<span>Wise</span>
+        </a>
+
+        <nav aria-label="Primary Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+        </nav>
+
+        <div class="nav-actions">
+            <button type="button" class="header-search-toggle" data-search-toggle aria-label="Open product search" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                <span>Search</span>
+            </button>
+            <form class="header-search-form" data-header-search-form action="shop.html" hidden>
+                <input type="search" name="q" placeholder="Search jewellery..." aria-label="Search jewellery products">
+                <button type="submit">Go</button>
+            </form>
+            <a href="account.html" id="navAccountLink" class="nav-account-link" aria-current="page">Account</a>
+            <a href="cart.html" class="cart-button">
+                Cart <span id="cartCount">0</span>
+            </a>
+        </div>
+
+    </header>
+
+    <main id="mainContent" tabindex="-1">
+
+        <div class="page-back-bar">
+            <button type="button" class="back-button" data-action="go-back">
+                <span aria-hidden="true">&larr;</span> Back
+            </button>
+        </div>
+
+        <section class="recommend-section">
+            <p class="eyebrow">CUSTOMER PORTAL</p>
+            <h1 id="accountHeroTitle">Your JewelWise Account</h1>
+            <p id="accountHeroSubtitle">
+                Manage your profile, saved jewellery preferences, delivery details, order history, and real-time order updates.
+            </p>
+        </section>
+
+        <section class="about account-page-section">
+
+            <div id="accountGlobalBanner" class="jw-status-banner" role="status" aria-live="polite" hidden></div>
+
+            <!-- Unauthenticated Auth Card -->
+            <div id="accountAuthSection" class="account-auth-shell" hidden>
+                <div class="account-auth-tabs" role="tablist" aria-label="Account Access Mode">
+                    <button type="button" id="authTabSignIn" class="filter-pill active" role="tab" aria-selected="true">Sign In</button>
+                    <button type="button" id="authTabRegister" class="filter-pill" role="tab" aria-selected="false">Create Account</button>
+                </div>
+
+                <!-- Sign In Form -->
+                <form id="accountLoginForm" class="account-card-form" novalidate>
+                    <h2>Welcome Back</h2>
+                    <p class="account-form-hint">Sign in with your JewelWise customer email and password.</p>
+
+                    <div class="form-field">
+                        <label for="loginEmail">Email Address</label>
+                        <input type="email" id="loginEmail" required maxlength="160" placeholder="you@example.com" autocomplete="email">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="loginPassword">Password</label>
+                        <input type="password" id="loginPassword" required minlength="8" maxlength="128" placeholder="Enter your password" autocomplete="current-password">
+                    </div>
+
+                    <div id="loginErrorBanner" class="form-error-banner" role="alert" hidden></div>
+
+                    <button type="submit" id="loginSubmitBtn" class="primary-button">Sign In</button>
+                </form>
+
+                <!-- Register Form -->
+                <form id="accountRegisterForm" class="account-card-form" novalidate hidden>
+                    <h2>Create Customer Account</h2>
+                    <p class="account-form-hint">Save delivery addresses, track orders, and unlock personalized chatbot recommendations.</p>
+
+                    <div class="form-field">
+                        <label for="regFullName">Full Name</label>
+                        <input type="text" id="regFullName" required minlength="2" maxlength="120" placeholder="e.g. Ananya Rao" autocomplete="name">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="regEmail">Email Address</label>
+                        <input type="email" id="regEmail" required maxlength="160" placeholder="you@example.com" autocomplete="email">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="regPhone">Mobile Number (10 digits, optional)</label>
+                        <input type="tel" id="regPhone" maxlength="10" pattern="[0-9]{10}" placeholder="e.g. 9876543210" autocomplete="tel">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="regPassword">Password (minimum 8 characters)</label>
+                        <input type="password" id="regPassword" required minlength="8" maxlength="128" placeholder="Create a strong password" autocomplete="new-password">
+                    </div>
+
+                    <div id="registerErrorBanner" class="form-error-banner" role="alert" hidden></div>
+
+                    <button type="submit" id="registerSubmitBtn" class="primary-button">Create Account</button>
+                </form>
+            </div>
+
+            <!-- Authenticated Customer Workspace -->
+            <div id="accountWorkspace" class="account-workspace" hidden>
+
+                <div class="account-header-card">
+                    <div>
+                        <p class="eyebrow" id="accountRoleBadge">CUSTOMER ACCOUNT</p>
+                        <h2 id="accountWelcomeHeading">Welcome</h2>
+                        <p id="accountUserEmail" class="account-user-email">—</p>
+                    </div>
+                    <div class="account-header-actions">
+                        <a href="admin.html" id="accountAdminPortalBtn" class="secondary-button" hidden>Open Admin Dashboard</a>
+                        <button type="button" id="accountLogoutBtn" class="secondary-button">Sign Out</button>
+                    </div>
+                </div>
+
+                <div class="account-nav-tabs" role="tablist" aria-label="Account Sections">
+                    <button type="button" class="filter-pill active" data-acc-tab="orders" role="tab" aria-selected="true">My Orders</button>
+                    <button type="button" class="filter-pill" data-acc-tab="notifications" role="tab" aria-selected="false">
+                        Notifications <span id="accNotifTabCount" class="inline-count-pill" hidden>0</span>
+                    </button>
+                    <button type="button" class="filter-pill" data-acc-tab="profile" role="tab" aria-selected="false">Profile &amp; Preferences</button>
+                </div>
+
+                <!-- Tab 1: Orders -->
+                <div id="accOrdersPanel" class="account-tab-panel">
+                    <div class="account-section-toolbar">
+                        <h3>Order History &amp; Tracking</h3>
+                        <button type="button" id="refreshMyOrdersBtn" class="secondary-button">Refresh Orders</button>
+                    </div>
+                    <div id="myOrdersList" class="account-orders-list">
+                        <div class="jw-loading-card"><p>Loading your orders...</p></div>
+                    </div>
+
+                    <!-- Selected Order Detail & Status Timeline Drawer -->
+                    <div id="myOrderDetailCard" class="account-order-detail-card" hidden>
+                        <div class="account-section-toolbar">
+                            <h3 id="detailOrderTitle">Order Details</h3>
+                            <button type="button" id="closeOrderDetailBtn" class="secondary-button">Close Details</button>
+                        </div>
+                        <div id="myOrderDetailBody"></div>
+                    </div>
+                </div>
+
+                <!-- Tab 2: Notifications -->
+                <div id="accNotificationsPanel" class="account-tab-panel" hidden>
+                    <div class="account-section-toolbar">
+                        <h3>In-App Notifications</h3>
+                        <div class="account-toolbar-actions">
+                            <button type="button" id="notifFilterUnreadBtn" class="secondary-button">Unread Only</button>
+                            <button type="button" id="markAllNotifsReadBtn" class="primary-button">Mark All Read</button>
+                        </div>
+                    </div>
+                    <div id="myNotificationsList" class="account-notif-list">
+                        <div class="jw-loading-card"><p>Loading notifications...</p></div>
+                    </div>
+                </div>
+
+                <!-- Tab 3: Profile, Preferences & Password -->
+                <div id="accProfilePanel" class="account-tab-panel" hidden>
+                    <div class="account-profile-grid">
+                        <form id="accountProfileForm" class="account-card-form" novalidate>
+                            <h3>Profile, Delivery &amp; Jewellery Preferences</h3>
+                            <p class="account-form-hint">Your jewellery preferences personalize JewelWise AI replies, and saved delivery fields pre-fill checkout.</p>
+
+                            <div class="checkout-field-row">
+                                <div class="form-field">
+                                    <label for="profFullName">Full Name</label>
+                                    <input type="text" id="profFullName" required minlength="2" maxlength="120">
+                                </div>
+                                <div class="form-field">
+                                    <label for="profPhone">10-Digit Mobile</label>
+                                    <input type="tel" id="profPhone" maxlength="10" placeholder="9876543210">
+                                </div>
+                            </div>
+
+                            <div class="form-field">
+                                <label for="profAddress">Default Street Address</label>
+                                <textarea id="profAddress" rows="2" maxlength="500" placeholder="House / Flat, Street, Landmark"></textarea>
+                            </div>
+
+                            <div class="checkout-field-row-three">
+                                <div class="form-field">
+                                    <label for="profCity">City</label>
+                                    <input type="text" id="profCity" maxlength="80">
+                                </div>
+                                <div class="form-field">
+                                    <label for="profState">State</label>
+                                    <input type="text" id="profState" maxlength="80">
+                                </div>
+                                <div class="form-field">
+                                    <label for="profPincode">PIN Code</label>
+                                    <input type="text" id="profPincode" maxlength="6" placeholder="6 digits">
+                                </div>
+                            </div>
+
+                            <div class="checkout-field-row">
+                                <div class="form-field">
+                                    <label for="profMaterial">Preferred Material</label>
+                                    <select id="profMaterial">
+                                        <option value="">No Preference</option>
+                                        <option value="Gold">Gold</option>
+                                        <option value="Silver">Silver</option>
+                                        <option value="Platinum">Platinum</option>
+                                        <option value="Pearl">Pearl</option>
+                                        <option value="Diamond/Stones">Diamond / Stones</option>
+                                    </select>
+                                </div>
+                                <div class="form-field">
+                                    <label for="profCategory">Preferred Category</label>
+                                    <select id="profCategory">
+                                        <option value="">No Preference</option>
+                                        <option value="Rings">Rings</option>
+                                        <option value="Bands">Bands</option>
+                                        <option value="Necklaces">Necklaces</option>
+                                        <option value="Earrings">Earrings</option>
+                                        <option value="Bracelets">Bracelets</option>
+                                        <option value="Chains">Chains</option>
+                                        <option value="Pendants">Pendants</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="checkout-field-row-three">
+                                <div class="form-field">
+                                    <label for="profOutfit">Preferred Outfit</label>
+                                    <select id="profOutfit">
+                                        <option value="">No Preference</option>
+                                        <option value="Casual (Jeans & Top)">Casual (Jeans &amp; Top)</option>
+                                        <option value="Ethnic Wear">Ethnic Wear</option>
+                                        <option value="Party Wear (Western)">Party Wear (Western)</option>
+                                    </select>
+                                </div>
+                                <div class="form-field">
+                                    <label for="profType">Preferred Occasion</label>
+                                    <select id="profType">
+                                        <option value="">No Preference</option>
+                                        <option value="Daily Wear">Daily Wear</option>
+                                        <option value="Professional/Work">Professional / Work</option>
+                                        <option value="Traditional/Festive">Traditional / Festive</option>
+                                        <option value="Partywear">Partywear</option>
+                                    </select>
+                                </div>
+                                <div class="form-field">
+                                    <label for="profBudget">Target Budget (INR)</label>
+                                    <input type="number" id="profBudget" min="0" step="100" placeholder="e.g. 5000">
+                                </div>
+                            </div>
+
+                            <div id="profileStatusBanner" class="jw-status-banner" role="status" hidden></div>
+
+                            <button type="submit" id="saveProfileBtn" class="primary-button">Save Profile &amp; Preferences</button>
+                        </form>
+
+                        <form id="accountPasswordForm" class="account-card-form" novalidate>
+                            <h3>Change Password</h3>
+                            <p class="account-form-hint">Choose a strong password of at least 8 characters.</p>
+
+                            <div class="form-field">
+                                <label for="currentPasswordInput">Current Password</label>
+                                <input type="password" id="currentPasswordInput" required autocomplete="current-password">
+                            </div>
+
+                            <div class="form-field">
+                                <label for="newPasswordInput">New Password (min 8 chars)</label>
+                                <input type="password" id="newPasswordInput" required minlength="8" maxlength="128" autocomplete="new-password">
+                            </div>
+
+                            <div id="passwordStatusBanner" class="jw-status-banner" role="status" hidden></div>
+
+                            <button type="submit" id="changePasswordBtn" class="secondary-button">Update Password</button>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <h2>Jewel<span>Wise</span></h2>
+        <p>Find your style. Choose wisely.</p>
+        <nav class="footer-links" aria-label="Footer Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+            <a href="cart.html">Cart</a>
+            <a href="account.html">Account</a>
+            <a href="admin.html">Admin</a>
+        </nav>
+        <p>&copy; 2026 JewelWise. All rights reserved.</p>
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="catalogue-api.js"></script>
+    <script src="script.js"></script>
+    <script src="account.js"></script>
+
+</body>
+</html>

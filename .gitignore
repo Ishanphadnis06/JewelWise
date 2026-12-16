@@ -17,7 +17,10 @@ application.properties
 application-local.properties
 application-*.properties
 !application-gemini.properties.example
+!application.properties.example
 *.local.properties
+uploads/
+backend/uploads/
 .idea/
 *.iml
 .vscode/
@@ -27,12 +30,5 @@ application-*.properties
 backups/
 JewelWise-Phase1-Transfer/
 *.zip
+!public/exports/JewelWise-Final-Integrated.zip
 
-# Local backups and integration artifacts
-Currency-Fix-Backup/
-Tradeoff-Fix-Backup/
-Phase3-Integration-Backup/
-Phase4-Backup-*/
-*.backup
-*.backup-*
-*.bak

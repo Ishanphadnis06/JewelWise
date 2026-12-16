@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Dashboard | JewelWise</title>
+
+    <meta name="description" content="JewelWise Administrator Portal for managing jewellery inventory, uploaded product images, customer orders, customer accounts, and store analytics.">
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <a href="#mainContent" class="skip-link">Skip to main content</a>
+
+    <header class="navbar">
+
+        <a href="index.html" class="logo">
+            Jewel<span>Wise</span>
+        </a>
+
+        <nav aria-label="Primary Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+            <a href="admin.html" aria-current="page">Admin</a>
+        </nav>
+
+        <div class="nav-actions">
+            <button type="button" class="header-search-toggle" data-search-toggle aria-label="Open product search" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"></circle><path d="m16 16 4.5 4.5"></path></svg>
+                <span>Search</span>
+            </button>
+            <form class="header-search-form" data-header-search-form action="shop.html" hidden>
+                <input type="search" name="q" placeholder="Search jewellery..." aria-label="Search jewellery products">
+                <button type="submit">Go</button>
+            </form>
+            <a href="account.html" id="navAccountLink" class="nav-account-link">Account</a>
+            <a href="cart.html" class="cart-button">
+                Cart <span id="cartCount">0</span>
+            </a>
+        </div>
+
+    </header>
+
+    <main id="mainContent" tabindex="-1">
+
+        <div class="page-back-bar">
+            <button type="button" class="back-button" data-action="go-back">
+                <span aria-hidden="true">&larr;</span> Back
+            </button>
+        </div>
+
+        <section class="recommend-section">
+            <p class="eyebrow">STORE ADMINISTRATION</p>
+            <h1>JewelWise Admin Dashboard</h1>
+            <p>
+                Manage products, stock quantities, customer orders, order delivery tracking, and registered customer accounts.
+            </p>
+        </section>
+
+        <section class="about admin-page-section">
+
+            <div id="adminGlobalBanner" class="jw-status-banner" role="status" aria-live="polite" hidden></div>
+
+            <!-- Gate 1: First-Run Administrator Bootstrap -->
+            <div id="adminBootstrapSection" class="account-auth-shell" hidden>
+                <form id="adminBootstrapForm" class="account-card-form" novalidate>
+                    <p class="eyebrow">INITIAL SETUP</p>
+                    <h2>Configure First Administrator</h2>
+                    <p class="account-form-hint">
+                        No administrator account exists in the database yet. Create your administrator credentials below—no default passwords are hardcoded.
+                    </p>
+
+                    <div class="form-field">
+                        <label for="bootFullName">Administrator Full Name</label>
+                        <input type="text" id="bootFullName" required minlength="2" maxlength="120" placeholder="e.g. Store Administrator">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="bootEmail">Administrator Email</label>
+                        <input type="email" id="bootEmail" required maxlength="160" placeholder="admin@example.com">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="bootPassword">Administrator Password (minimum 8 characters)</label>
+                        <input type="password" id="bootPassword" required minlength="8" maxlength="128" placeholder="Create strong password">
+                    </div>
+
+                    <div id="bootstrapErrorBanner" class="form-error-banner" role="alert" hidden></div>
+
+                    <button type="submit" id="bootstrapSubmitBtn" class="primary-button">Create Administrator Account</button>
+                </form>
+            </div>
+
+            <!-- Gate 2: Admin Sign In / Forbidden State -->
+            <div id="adminLoginSection" class="account-auth-shell" hidden>
+                <div id="adminForbiddenNotice" class="form-error-banner" role="alert" hidden></div>
+
+                <form id="adminLoginForm" class="account-card-form" novalidate>
+                    <h2>Administrator Sign In</h2>
+                    <p class="account-form-hint">Access is restricted to verified ADMIN accounts enforced by the Spring Boot backend.</p>
+
+                    <div class="form-field">
+                        <label for="adminEmailInput">Administrator Email</label>
+                        <input type="email" id="adminEmailInput" required maxlength="160" autocomplete="email">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="adminPasswordInput">Password</label>
+                        <input type="password" id="adminPasswordInput" required minlength="8" maxlength="128" autocomplete="current-password">
+                    </div>
+
+                    <div id="adminLoginErrorBanner" class="form-error-banner" role="alert" hidden></div>
+
+                    <button type="submit" id="adminLoginSubmitBtn" class="primary-button">Sign In to Admin Portal</button>
+                </form>
+            </div>
+
+            <!-- Authenticated Admin Workspace -->
+            <div id="adminWorkspace" class="admin-workspace" hidden>
+
+                <div class="account-header-card">
+                    <div>
+                        <p class="eyebrow">AUTHENTICATED ADMINISTRATOR</p>
+                        <h2 id="adminIdentityHeading">Administrator</h2>
+                        <p id="adminIdentityEmail" class="account-user-email">—</p>
+                    </div>
+                    <div class="account-header-actions">
+                        <a href="shop.html" class="secondary-button">View Storefront</a>
+                        <button type="button" id="adminRefreshAllBtn" class="secondary-button">Refresh Data</button>
+                        <button type="button" id="adminLogoutBtn" class="secondary-button">Sign Out</button>
+                    </div>
+                </div>
+
+                <!-- KPI Overview Cards -->
+                <div class="admin-kpi-grid" aria-label="Store Key Metrics">
+                    <article class="admin-kpi-card">
+                        <span>Total Products</span>
+                        <strong id="kpiTotalProducts">0</strong>
+                        <small id="kpiActiveProductsMeta">0 active</small>
+                    </article>
+                    <article class="admin-kpi-card">
+                        <span>Out of Stock / Low Stock</span>
+                        <strong id="kpiStockAlerts">0</strong>
+                        <small id="kpiStockAlertsMeta">0 low stock</small>
+                    </article>
+                    <article class="admin-kpi-card">
+                        <span>Total Orders</span>
+                        <strong id="kpiTotalOrders">0</strong>
+                        <small id="kpiPaidOrdersMeta">0 confirmed &amp; paid</small>
+                    </article>
+                    <article class="admin-kpi-card">
+                        <span>Confirmed Revenue</span>
+                        <strong id="kpiConfirmedRevenue">₹0</strong>
+                        <small id="kpiCustomersMeta">0 customers</small>
+                    </article>
+                </div>
+
+                <div id="adminLowStockBanner" class="sample-disclaimer-banner" role="status" hidden></div>
+
+                <!-- Workspace Navigation Tabs -->
+                <div class="account-nav-tabs" role="tablist" aria-label="Admin Management Sections">
+                    <button type="button" class="filter-pill active" data-admin-tab="products" role="tab" aria-selected="true">Products &amp; Inventory</button>
+                    <button type="button" class="filter-pill" data-admin-tab="orders" role="tab" aria-selected="false">Orders &amp; Delivery</button>
+                    <button type="button" class="filter-pill" data-admin-tab="customers" role="tab" aria-selected="false">Customers</button>
+                </div>
+
+                <!-- Panel 1: Products & Inventory -->
+                <div id="adminProductsPanel" class="admin-panel">
+                    <div class="admin-toolbar">
+                        <div class="admin-filter-inputs">
+                            <input type="search" id="adminProductSearch" placeholder="Search ID, name, metal..." aria-label="Search admin products">
+                            <select id="adminProductCatFilter" aria-label="Filter by category">
+                                <option value="">All Categories</option>
+                                <option value="Rings">Rings</option>
+                                <option value="Bands">Bands</option>
+                                <option value="Necklaces">Necklaces</option>
+                                <option value="Earrings">Earrings</option>
+                                <option value="Bracelets">Bracelets</option>
+                                <option value="Chains">Chains</option>
+                                <option value="Pendants">Pendants</option>
+                            </select>
+                            <select id="adminProductAvailFilter" aria-label="Filter by availability">
+                                <option value="">All Statuses</option>
+                                <option value="true">Active Only</option>
+                                <option value="false">Inactive Only</option>
+                            </select>
+                        </div>
+                        <button type="button" id="openNewProductBtn" class="primary-button">+ Add Product</button>
+                    </div>
+
+                    <div id="adminProductsTableWrap" class="admin-table-wrap">
+                        <div class="jw-loading-card"><p>Loading products...</p></div>
+                    </div>
+                </div>
+
+                <!-- Panel 2: Orders -->
+                <div id="adminOrdersPanel" class="admin-panel" hidden>
+                    <div class="admin-toolbar">
+                        <div class="admin-filter-inputs">
+                            <input type="search" id="adminOrderSearch" placeholder="Search Order ID, name, email, phone..." aria-label="Search orders">
+                            <select id="adminOrderStatusFilter" aria-label="Filter by order status">
+                                <option value="">All Order Statuses</option>
+                                <option value="PENDING_PAYMENT">PENDING_PAYMENT</option>
+                                <option value="PAYMENT_FAILED">PAYMENT_FAILED</option>
+                                <option value="CONFIRMED">CONFIRMED</option>
+                                <option value="PROCESSING">PROCESSING</option>
+                                <option value="PACKED">PACKED</option>
+                                <option value="SHIPPED">SHIPPED</option>
+                                <option value="OUT_FOR_DELIVERY">OUT_FOR_DELIVERY</option>
+                                <option value="DELIVERED">DELIVERED</option>
+                                <option value="CANCELLED">CANCELLED</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="adminOrdersTableWrap" class="admin-table-wrap">
+                        <div class="jw-loading-card"><p>Loading orders...</p></div>
+                    </div>
+
+                    <div id="adminOrderDetailDrawer" class="account-order-detail-card" hidden>
+                        <div class="account-section-toolbar">
+                            <h3 id="adminOrderDrawerTitle">Manage Order</h3>
+                            <button type="button" id="closeAdminOrderDrawerBtn" class="secondary-button">Close</button>
+                        </div>
+                        <div id="adminOrderDrawerBody"></div>
+                    </div>
+                </div>
+
+                <!-- Panel 3: Customers -->
+                <div id="adminCustomersPanel" class="admin-panel" hidden>
+                    <div class="admin-toolbar">
+                        <div class="admin-filter-inputs">
+                            <input type="search" id="adminCustomerSearch" placeholder="Search customer name, email, phone..." aria-label="Search customers">
+                        </div>
+                    </div>
+
+                    <div id="adminCustomersTableWrap" class="admin-table-wrap">
+                        <div class="jw-loading-card"><p>Loading customers...</p></div>
+                    </div>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Admin Product Add / Edit Modal -->
+    <div id="adminProductModal" class="jw-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="adminProductModalTitle" hidden>
+        <div class="jw-modal-card admin-modal-card">
+            <button type="button" id="closeAdminProductModalBtn" class="jw-modal-close" aria-label="Close product editor">&times;</button>
+
+            <h2 id="adminProductModalTitle">Add Product</h2>
+
+            <form id="adminProductForm" class="admin-product-form" novalidate>
+                <div class="checkout-field-row">
+                    <div class="form-field">
+                        <label for="prodIdInput">Product ID (optional on create, e.g. RIN-011)</label>
+                        <input type="text" id="prodIdInput" maxlength="20" placeholder="Auto-generated if left blank">
+                    </div>
+                    <div class="form-field">
+                        <label for="prodNameInput">Product Name *</label>
+                        <input type="text" id="prodNameInput" required minlength="2" maxlength="120">
+                    </div>
+                </div>
+
+                <div class="checkout-field-row-three">
+                    <div class="form-field">
+                        <label for="prodCategoryInput">Category *</label>
+                        <select id="prodCategoryInput" required>
+                            <option value="Rings">Rings</option>
+                            <option value="Bands">Bands</option>
+                            <option value="Necklaces">Necklaces</option>
+                            <option value="Earrings">Earrings</option>
+                            <option value="Bracelets">Bracelets</option>
+                            <option value="Chains">Chains</option>
+                            <option value="Pendants">Pendants</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="prodAudienceInput">Audience *</label>
+                        <select id="prodAudienceInput" required>
+                            <option value="Women">Women</option>
+                            <option value="Men">Men</option>
+                            <option value="Unisex">Unisex</option>
+                        </select>
+                    </div>
+                    <div class="form-field">
+                        <label for="prodCollectionInput">Collection Tag</label>
+                        <select id="prodCollectionInput">
+                            <option value="CORE_COLLECTION">Classic Collection</option>
+                            <option value="BEST_SELLER">Best Seller</option>
+                            <option value="NEW_ARRIVAL">New Arrival</option>
+                            <option value="LIMITED_EDITION">Limited Edition</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="checkout-field-row-three">
+                    <div class="form-field">
+                        <label for="prodPriceInput">Price (INR) *</label>
+                        <input type="number" id="prodPriceInput" required min="1" step="1">
+                    </div>
+                    <div class="form-field">
+                        <label for="prodStockInput">Stock Quantity *</label>
+                        <input type="number" id="prodStockInput" required min="0" step="1" value="15">
+                    </div>
+                    <div class="form-field">
+                        <label for="prodColourInput">Colour</label>
+                        <input type="text" id="prodColourInput" maxlength="160" placeholder="e.g. Yellow Gold">
+                    </div>
+                </div>
+
+                <div class="checkout-field-row">
+                    <div class="form-field">
+                        <label for="prodFinishInput">Finish</label>
+                        <input type="text" id="prodFinishInput" maxlength="80" placeholder="e.g. High-Polish Gold">
+                    </div>
+                    <div class="form-field">
+                        <label for="prodPurityInput">Purity / Karatage Specification</label>
+                        <input type="text" id="prodPurityInput" maxlength="200" placeholder="e.g. 18K Solid Gold (750) or 925 Sterling Silver">
+                    </div>
+                </div>
+
+                <div class="admin-checkbox-inline-row">
+                    <label class="admin-check-label"><input type="checkbox" id="prodIsGoldCheck"> Contains Solid/Base Gold Tag (`isGold`)</label>
+                    <label class="admin-check-label"><input type="checkbox" id="prodAvailableCheck" checked> Active &amp; Visible in Public Catalogue</label>
+                </div>
+
+                <div class="admin-image-upload-box">
+                    <div class="form-field">
+                        <label for="prodImageUrlInput">Product Image URL (or upload a file below)</label>
+                        <input type="text" id="prodImageUrlInput" maxlength="500" placeholder="/assets/products/... or /api/products/images/...">
+                    </div>
+                    <div class="admin-upload-row">
+                        <label for="prodImageFileInput" class="secondary-button admin-upload-btn">Upload Image (JPG/PNG/WEBP)</label>
+                        <input type="file" id="prodImageFileInput" accept="image/jpeg,image/png,image/webp" hidden>
+                        <span id="prodUploadStatus" class="account-form-hint"></span>
+                    </div>
+                    <div id="prodImagePreviewWrap" class="admin-image-preview" hidden></div>
+                </div>
+
+                <div class="form-field">
+                    <label for="prodDescriptionInput">Description * (min 10 chars)</label>
+                    <textarea id="prodDescriptionInput" rows="3" required minlength="10" maxlength="2000"></textarea>
+                </div>
+
+                <div class="checkout-field-row">
+                    <div class="form-field">
+                        <label for="prodDesignDetailsInput">Design Details</label>
+                        <input type="text" id="prodDesignDetailsInput" maxlength="2000">
+                    </div>
+                    <div class="form-field">
+                        <label for="prodStyleInput">Style Characteristics</label>
+                        <input type="text" id="prodStyleInput" maxlength="255" placeholder="e.g. Minimal, Classic, Festive">
+                    </div>
+                </div>
+
+                <div class="checkout-field-row">
+                    <div class="form-field">
+                        <label for="prodDimensionsInput">Dimensions</label>
+                        <input type="text" id="prodDimensionsInput" maxlength="255" placeholder="e.g. Band width 2.2mm">
+                    </div>
+                    <div class="form-field">
+                        <label for="prodWeightInput">Illustrative Weight</label>
+                        <input type="text" id="prodWeightInput" maxlength="80" placeholder="e.g. Approx. 3.4g">
+                    </div>
+                </div>
+
+                <div class="form-field">
+                    <label for="prodCareInput">Care Instructions</label>
+                    <input type="text" id="prodCareInput" maxlength="2000" placeholder="Wipe gently with a soft dry cloth after wear.">
+                </div>
+
+                <div class="admin-taxonomy-grid">
+                    <fieldset class="admin-fieldset">
+                        <legend>Materials</legend>
+                        <label class="admin-check-label"><input type="checkbox" name="prodMaterials" value="Gold"> Gold</label>
+                        <label class="admin-check-label"><input type="checkbox" name="prodMaterials" value="Silver"> Silver</label>
+                        <label class="admin-check-label"><input type="checkbox" name="prodMaterials" value="Platinum"> Platinum</label>
+                        <label class="admin-check-label"><input type="checkbox" name="prodMaterials" value="Pearl"> Pearl</label>
+                        <label class="admin-check-label"><input type="checkbox" name="prodMaterials" value="Diamond/Stones"> Diamond / Stones</label>
+                    </fieldset>
+
+                    <fieldset class="admin-fieldset">
+                        <legend>Outfit Pairings</legend>
+                        <label class="admin-check-label"><input type="checkbox" name="prodOutfits" value="Casual (Jeans & Top)"> Casual (Jeans &amp; Top)</label>
+                        <label class="admin-check-label"><input type="checkbox" name="prodOutfits" value="Ethnic Wear"> Ethnic Wear</label>
+                        <label class="admin-check-label"><input type="checkbox" name="prodOutfits" value="Party Wear (Western)"> Party Wear (Western)</label>
+                    </fieldset>
+
+                    <fieldset class="admin-fieldset">
+                        <legend>Occasion / Type</legend>
+                        <label class="admin-check-label"><input type="checkbox" name="prodTypes" value="Daily Wear"> Daily Wear</label>
+                        <label class="admin-check-label"><input type="checkbox" name="prodTypes" value="Professional/Work"> Professional / Work</label>
+                        <label class="admin-check-label"><input type="checkbox" name="prodTypes" value="Traditional/Festive"> Traditional / Festive</label>
+                        <label class="admin-check-label"><input type="checkbox" name="prodTypes" value="Partywear"> Partywear</label>
+                    </fieldset>
+                </div>
+
+                <div id="adminProductFormError" class="form-error-banner" role="alert" hidden></div>
+
+                <div class="form-actions-row">
+                    <button type="submit" id="saveAdminProductBtn" class="primary-button">Save Product</button>
+                    <button type="button" id="cancelAdminProductBtn" class="secondary-button">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <footer>
+        <h2>Jewel<span>Wise</span></h2>
+        <p>Find your style. Choose wisely.</p>
+        <nav class="footer-links" aria-label="Footer Navigation">
+            <a href="index.html">Home</a>
+            <a href="shop.html">Shop</a>
+            <a href="recommend.html">Find Jewellery</a>
+            <a href="about.html">About</a>
+            <a href="cart.html">Cart</a>
+            <a href="account.html">Account</a>
+            <a href="admin.html">Admin</a>
+        </nav>
+        <p>&copy; 2026 JewelWise. All rights reserved.</p>
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="catalogue-api.js"></script>
+    <script src="script.js"></script>
+    <script src="admin.js"></script>
+
+</body>
+</html>

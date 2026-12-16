@@ -1,6 +1,9 @@
 package com.jewelwise.chat;
 
+import com.jewelwise.auth.AuthContext;
+import com.jewelwise.auth.AuthenticatedUser;
 import com.jewelwise.chat.ChatCatalogueService.ChatIntent;
+import com.jewelwise.chat.ChatCatalogueService.CustomerChatProfile;
 import com.jewelwise.chat.ChatCatalogueService.ScoredProduct;
 import com.jewelwise.product.ProductRepository;
 import com.jewelwise.product.ProductResponse;
@@ -67,11 +70,15 @@ public class ChatService {
                 geminiConfig.getMaxHistoryMessages()
         );
 
+        AuthenticatedUser currentUser = AuthContext.getCurrentUser();
+        Long authUserId = currentUser != null ? currentUser.userId() : null;
+
         ChatCatalogueService.CatalogueContext ctx = catalogueService.buildContext(
                 msg,
                 sanitizedHistory,
                 geminiConfig.getMaxCatalogueCandidates(),
-                request != null ? request.contextProductId() : null
+                request != null ? request.contextProductId() : null,
+                authUserId
         );
 
         GeminiService.GeminiResult geminiResult = geminiService.generateConsultation(msg, sanitizedHistory, ctx);
@@ -458,6 +465,8 @@ public class ChatService {
             }
         }
 
+        String personalPrefix = buildPersonalizationPrefix(ctx);
+
         if (!strictMatches.isEmpty()) {
             List<ProductResponse> top = strictMatches.stream().limit(4).toList();
             List<ChatResponse.RecommendedItem> recItems = top.stream()
@@ -465,6 +474,9 @@ public class ChatService {
                     .toList();
 
             StringBuilder reply = new StringBuilder();
+            if (!personalPrefix.isEmpty()) {
+                reply.append(personalPrefix);
+            }
             if (strictMatches.size() == 1) {
                 ScoredProduct sp = catalogueService.evaluateProduct(prefs, strictMatches.get(0));
                 reply.append(formatProductSummary(strictMatches.get(0), sp.materialIntegrityNote()));
@@ -502,7 +514,8 @@ public class ChatService {
                     .findFirst()
                     .orElse("Minor compromise on one preference criterion.");
 
-            String advice = "No single piece satisfied every constraint simultaneously, so I ranked the closest options using JewelWise's weighted scoring (Budget 30%, Category 25%, Material 20%, Outfit 15%, Type 10%). "
+            String advice = personalPrefix
+                    + "No single piece satisfied every constraint simultaneously, so I ranked the closest options using JewelWise's weighted scoring (Budget 30%, Category 25%, Material 20%, Outfit 15%, Type 10%). "
                     + "Key trade-off: " + tradeoffLead;
 
             return new ChatResponse(
@@ -534,7 +547,7 @@ public class ChatService {
                         .map(p -> toRecommendedItem(catalogueService.evaluateProduct(prefs, p)))
                         .toList();
                 return new ChatResponse(
-                        "Here are the closest pieces from our 70-item JewelWise catalogue matching your request:",
+                        personalPrefix + "Here are the closest pieces from our 70-item JewelWise catalogue matching your request:",
                         keywordMatches,
                         buildQuickLinks(prefs, keywordMatches),
                         "fallback",
@@ -1054,6 +1067,17 @@ public class ChatService {
             case "Diamond/Stones" -> "Diamond & Stone pieces (including ruby, emerald, zircon, kundan, and crystal accents) deliver rich brilliance for festive and eveningwear occasions.";
             default -> "JewelWise covers Gold, Silver, Platinum, Pearl, and Diamond/Stones across 70 structured pieces.";
         };
+    }
+
+    private String buildPersonalizationPrefix(ChatCatalogueService.CatalogueContext ctx) {
+        if (ctx == null || !ctx.personalizedApplied() || ctx.customerProfile() == null) {
+            return "";
+        }
+        CustomerChatProfile profile = ctx.customerProfile();
+        if (!profile.recentPurchasedProductIds().isEmpty()) {
+            return "Tailored for **" + profile.firstName() + "** (using your saved profile preferences and confirmed order history): ";
+        }
+        return "Tailored for **" + profile.firstName() + "** (using your saved profile preferences on JewelWise): ";
     }
 
     private String encode(String val) {

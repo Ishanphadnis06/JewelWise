@@ -84,7 +84,11 @@ const assert = require('assert');
         check(styleCss.includes(selector), `style.css must include ${selector}`);
     }
 
-    check(styleCss.includes('.product-image-wrap') && styleCss.includes('object-fit'), 'style.css must retain existing product image presentation rules');
+    check(
+        styleCss.includes('[src$="rings-01.jpg"], [src$="bands-01.jpg"], [src$="necklaces-01.jpg"], [src$="earrings-01.jpg"], [src$="bracelets-04.jpg"], [src$="pendants-06.jpg"]') &&
+        styleCss.includes('--jw-img-scale: 1 !important'),
+        'style.css must preserve 1x scale lock on all 6 original product images'
+    );
 
     check(
         /budget:\s*30,\s*category:\s*25,\s*material:\s*20,\s*outfit:\s*15,\s*type:\s*10/.test(recEngineJs),

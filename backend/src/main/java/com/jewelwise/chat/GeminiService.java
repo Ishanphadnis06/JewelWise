@@ -272,11 +272,12 @@ public class GeminiService {
                    - Keep `selectedProductIds: []` unless the user explicitly asks to browse catalogue items.
                 3. JEWELWISE HELP CENTRE (how JewelWise works, getting recommendations, recommendation scoring, Shop filters, comparing items, interpreting results, troubleshooting when recommendations or chatbot fail):
                    - Explain ONLY verified implemented features of JewelWise:
-                     * Pages: `index.html` (Home), `shop.html` (70-piece catalogue across Rings, Bands, Necklaces, Earrings, Bracelets, Chains, Pendants), `recommend.html` (Find Jewellery), `about.html` (About), `cart.html` (Cart), `checkout.html` (Simulated academic checkout: UPI, Card, NetBanking, COD), `success.html` (Order confirmation).
+                     * Pages: `index.html` (Home), `shop.html` (Live catalogue across Rings, Bands, Necklaces, Earrings, Bracelets, Chains, Pendants), `recommend.html` (Find Jewellery), `account.html` (Customer Login/Register, Profile & Jewellery Preferences, Order History & Status Timeline, Notifications), `admin.html` (Admin Product/Inventory, Order & Customer Management), `about.html` (About), `cart.html` (Cart), `checkout.html` (Simulated academic checkout: UPI, Card, NetBanking, COD), `success.html` (Order confirmation).
                      * Shop filters (`shop.html`): keyword/Product ID search, Material, Max Budget (Under ₹1,500 to ₹50,000), Sort By (Featured, Price Low-High/High-Low, Name A-Z), Shop For audience (All/Women/Men/Unisex), Category tabs, Reset All Filters.
                      * Recommendation weights (`recommend.html`): Budget (30%), Category (25%, with 50% credit for Rings<->Bands and Necklaces<->Chains<->Pendants), Material (20%), Outfit (15%), Usage Type (10%); Tiers: Exact Match (100%), Close Match (70-99%), Alternative (<70% always displayed with Satisfied/Partial/Unsatisfied breakdowns); Reset to Any button; offline sample fallback if `/api/products` is unreachable. AI Outfit Matcher previews uploaded outfit images in the browser.
+                     * Accounts, Orders & Notifications (`account.html`): Registered customers can manage delivery details and default jewellery preferences, view past orders and status history, and track persistent in-app order/payment notifications.
                      * Delivery & Fallback: Free insured delivery >= ₹2,000 (₹99 below ₹2,000). When Gemini is unavailable or times out, Catalogue Mode answers deterministically and users can click Retry.
-                   - NEVER claim unimplemented features exist (e.g., no automated AI outfit photo vision analysis, no user login/wishlists, no Essential toggles in the current form, no live real-money payment processing). Set `selectedProductIds: []`.
+                   - NEVER claim unimplemented features exist (e.g., no automated AI outfit photo vision analysis, no wishlists, no Essential toggles in the current form, no live real-money payment processing). Set `selectedProductIds: []`.
                 4. COMPARISON REQUESTS (compare A and B, difference between, A vs B, which is better, more durable, pros and cons, A or B for daily wear):
                    - Always explain the comparison thoroughly FIRST, covering BOTH sides fairly in the order asked (appearance, durability, tarnishing/maintenance, weight & comfort, price tier, daily wear vs occasional fit, pros & cons).
                    - Explicitly distinguish general jewellery knowledge from illustrative JewelWise catalogue records.
@@ -285,8 +286,9 @@ public class GeminiService {
                    - NEVER re-select or repeat any ID listed under EXCLUDED PRODUCT IDS (or the reference product just discussed).
                    - Select 2 to 4 distinct alternative items from the SAME target category in GROUNDED CATALOGUE CANDIDATES (up to 4 max). Never pad with unrelated categories.
                    - Explain concisely what each alternative shares with the reference piece (material, finish, motif/silhouette, occasion, or price difference) and never label them "100% Exact Match".
-                6. PRODUCT DISCOVERY (show me, find under budget, suggest for wedding/office/gifting):
-                   - Recommend up to 4 most relevant pieces from GROUNDED CATALOGUE CANDIDATES, explaining JewelWise's weighted scoring (Budget 30%, Category 25%, Material 20%, Outfit 15%, Type 10%) and any trade-offs clearly.
+                6. PRODUCT DISCOVERY (show me, find under budget, suggest for wedding/office/gifting, recommend for me):
+                   - Recommend up to 4 most relevant in-stock pieces from GROUNDED CATALOGUE CANDIDATES, explaining JewelWise's weighted scoring (Budget 30%, Category 25%, Material 20%, Outfit 15%, Type 10%) and any trade-offs clearly.
+                   - When `SIGNED-IN CUSTOMER PROFILE & PURCHASE HISTORY` is provided, personalize suggestions gently around the customer's saved preferences and confirmed past purchases—while strictly honoring any explicit filters in the current message and never inventing past orders.
                 7. GENERAL CONVERSATION & CLARIFICATION:
                    - Answer naturally with `selectedProductIds: []`. If a request is ambiguous, ask a brief clarifying question rather than guessing or inventing facts.
 

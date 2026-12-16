@@ -7,6 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Repository
 public class CartRepository {
@@ -126,16 +127,23 @@ public class CartRepository {
             throw new IllegalArgumentException("Quantity must be between 1 and " + MAX_ITEM_QUANTITY + ".");
         }
 
-        List<Boolean> availability = jdbc.query(
-                "SELECT is_available FROM products WHERE product_id = ?",
-                (rs, rowNum) -> rs.getBoolean("is_available"),
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT is_available, COALESCE(stock_quantity, 25) AS stock_quantity FROM products WHERE product_id = ?",
                 productId
         );
-        if (availability.isEmpty()) {
+        if (rows.isEmpty()) {
             throw new IllegalArgumentException("Product '" + productId + "' was not found in the catalogue.");
         }
-        if (!Boolean.TRUE.equals(availability.get(0))) {
+        boolean isAvailable = rows.get(0).get("is_available") instanceof Boolean b
+                ? b
+                : ((Number) rows.get(0).get("is_available")).intValue() != 0;
+        int stockQuantity = ((Number) rows.get(0).get("stock_quantity")).intValue();
+
+        if (!isAvailable) {
             throw new IllegalStateException("Product '" + productId + "' is currently unavailable and cannot be added to the cart.");
+        }
+        if (stockQuantity <= 0) {
+            throw new IllegalStateException("Product '" + productId + "' is currently out of stock.");
         }
 
         ensureCartExists(cartToken);
@@ -146,16 +154,22 @@ public class CartRepository {
                 cartToken, productId
         );
 
+        int desiredQty = existingQty.isEmpty()
+                ? quantity
+                : Math.min(MAX_ITEM_QUANTITY, existingQty.get(0) + quantity);
+        if (desiredQty > stockQuantity) {
+            throw new IllegalStateException("Only " + stockQuantity + " unit(s) of '" + productId + "' are currently in stock.");
+        }
+
         if (existingQty.isEmpty()) {
             jdbc.update(
                     "INSERT INTO cart_items (cart_token, product_id, quantity) VALUES (?, ?, ?)",
-                    cartToken, productId, quantity
+                    cartToken, productId, desiredQty
             );
         } else {
-            int updatedQty = Math.min(MAX_ITEM_QUANTITY, existingQty.get(0) + quantity);
             jdbc.update(
                     "UPDATE cart_items SET quantity = ? WHERE cart_token = ? AND product_id = ?",
-                    updatedQty, cartToken, productId
+                    desiredQty, cartToken, productId
             );
         }
 
@@ -171,16 +185,23 @@ public class CartRepository {
             return removeItem(cartToken, productId);
         }
 
-        List<Boolean> availability = jdbc.query(
-                "SELECT is_available FROM products WHERE product_id = ?",
-                (rs, rowNum) -> rs.getBoolean("is_available"),
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT is_available, COALESCE(stock_quantity, 25) AS stock_quantity FROM products WHERE product_id = ?",
                 productId
         );
-        if (availability.isEmpty()) {
+        if (rows.isEmpty()) {
             throw new IllegalArgumentException("Product '" + productId + "' was not found.");
         }
-        if (!Boolean.TRUE.equals(availability.get(0))) {
+        boolean isAvailable = rows.get(0).get("is_available") instanceof Boolean b
+                ? b
+                : ((Number) rows.get(0).get("is_available")).intValue() != 0;
+        int stockQuantity = ((Number) rows.get(0).get("stock_quantity")).intValue();
+
+        if (!isAvailable) {
             throw new IllegalStateException("Product '" + productId + "' is currently unavailable.");
+        }
+        if (quantity > stockQuantity) {
+            throw new IllegalStateException("Only " + stockQuantity + " unit(s) of '" + productId + "' are currently in stock.");
         }
 
         ensureCartExists(cartToken);

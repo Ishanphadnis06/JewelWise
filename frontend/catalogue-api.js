@@ -34,6 +34,10 @@
         if (trimmed.startsWith("/assets/")) {
             return trimmed.slice(1);
         }
+        if (trimmed.startsWith("/api/")) {
+            const origin = String(API_BASE || "").replace(/\/api\/?$/, "");
+            return origin ? `${origin}${trimmed}` : trimmed;
+        }
         return trimmed;
     }
 
@@ -240,6 +244,10 @@
             outfitLabels: labels(outfits),
             imageUrl: resolvedImageUrl,
             available: row.available !== false,
+            stockQuantity: row.stockQuantity !== undefined && row.stockQuantity !== null && Number.isFinite(Number(row.stockQuantity))
+                ? Math.max(0, Number(row.stockQuantity))
+                : 25,
+            inStock: row.available !== false && (row.stockQuantity === undefined || row.stockQuantity === null || Number(row.stockQuantity) > 0),
             shortDescription: row.description || "Product details are not available.",
             customerDetails: {
                 customerDescription: row.description || "Product details are not available.",

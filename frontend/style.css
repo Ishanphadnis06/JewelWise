@@ -4187,3 +4187,626 @@ button:disabled {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* =====================================
+   ACCOUNTS, INVENTORY BADGES, ORDERS & ADMIN PORTAL
+   ===================================== */
+
+.nav-account-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--dark-purple);
+    font-size: 0.88rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color var(--transition), border-color var(--transition);
+}
+
+.nav-account-link:hover {
+    background: var(--light-purple);
+    border-color: var(--purple);
+}
+
+.nav-notif-badge,
+.inline-count-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--purple);
+    color: var(--white);
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.nav-notif-badge[hidden],
+.inline-count-pill[hidden] {
+    display: none !important;
+}
+
+.stock-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.stock-badge.is-in {
+    background: #E8F5EC;
+    color: #1F5E34;
+    border: 1px solid #B8DFC5;
+}
+
+.stock-badge.is-low {
+    background: #FFF4E5;
+    color: #8A4B08;
+    border: 1px solid #F0C68A;
+}
+
+.stock-badge.is-out {
+    background: #FDF2F4;
+    color: #7A2334;
+    border: 1px solid #E4A9B4;
+}
+
+.product-card.is-out-of-stock .product-image-wrap img {
+    opacity: 0.72;
+}
+
+.account-page-section,
+.admin-page-section {
+    max-width: 1120px;
+    margin: 0 auto 60px;
+    text-align: left;
+}
+
+.account-auth-shell {
+    max-width: 560px;
+    margin: 0 auto;
+    display: grid;
+    gap: 18px;
+}
+
+.account-auth-tabs,
+.account-nav-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.account-card-form {
+    padding: 28px;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-md);
+    display: grid;
+    gap: 16px;
+}
+
+.account-card-form h2,
+.account-card-form h3 {
+    margin: 0;
+    font-family: 'Playfair Display', serif;
+    color: var(--dark-purple);
+}
+
+.account-form-hint {
+    margin: 0 !important;
+    max-width: none !important;
+    font-size: 0.9rem !important;
+    color: var(--muted) !important;
+}
+
+.account-workspace,
+.admin-workspace {
+    display: grid;
+    gap: 22px;
+}
+
+.account-header-card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 28px;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(145deg, #FBF8F3 0%, #F4EFF8 100%);
+    border: 1px solid var(--champagne);
+}
+
+.account-header-card h2 {
+    margin: 4px 0;
+    font-family: 'Playfair Display', serif;
+    color: var(--dark-purple);
+}
+
+.account-user-email {
+    margin: 0 !important;
+    font-size: 0.92rem !important;
+    color: var(--muted) !important;
+}
+
+.account-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.account-header-actions .secondary-button,
+.account-header-actions .primary-button {
+    margin: 0 !important;
+}
+
+.account-section-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.account-section-toolbar h3 {
+    margin: 0;
+    font-family: 'Playfair Display', serif;
+    color: var(--dark-purple);
+}
+
+.account-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.account-orders-list,
+.account-notif-list {
+    display: grid;
+    gap: 14px;
+}
+
+.account-order-card,
+.notif-card {
+    padding: 20px 22px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-sm);
+    display: grid;
+    gap: 10px;
+}
+
+.notif-card.is-unread {
+    border-left: 4px solid var(--purple);
+    background: #FCFAFF;
+}
+
+.account-order-top,
+.account-order-bottom,
+.notif-card-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.account-order-id {
+    margin: 0 !important;
+    font-weight: 700;
+    font-size: 1.02rem;
+    color: var(--dark-purple);
+}
+
+.account-order-date,
+.notif-time {
+    margin: 0 !important;
+    font-size: 0.82rem;
+    color: var(--muted);
+}
+
+.account-order-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.status-pill,
+.notif-type-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+
+.status-pill.is-success {
+    background: #E8F5EC;
+    color: #1F5E34;
+    border: 1px solid #B8DFC5;
+}
+
+.status-pill.is-pending {
+    background: #FFF4E5;
+    color: #8A4B08;
+    border: 1px solid #F0C68A;
+}
+
+.status-pill.is-danger {
+    background: #FDF2F4;
+    color: #7A2334;
+    border: 1px solid #E4A9B4;
+}
+
+.status-pill.is-neutral,
+.notif-type-pill {
+    background: var(--ivory);
+    color: var(--dark-purple);
+    border: 1px solid var(--champagne);
+}
+
+.account-order-items-line,
+.account-tracking-note,
+.notif-card p {
+    margin: 0 !important;
+    max-width: none !important;
+    font-size: 0.92rem !important;
+    color: var(--text) !important;
+}
+
+.account-order-total {
+    font-size: 1.08rem;
+    color: var(--dark-purple);
+}
+
+.account-order-actions,
+.notif-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.account-order-actions .primary-button,
+.account-order-actions .secondary-button,
+.notif-card-actions .primary-button,
+.notif-card-actions .secondary-button {
+    margin: 0 !important;
+    padding: 8px 14px;
+    font-size: 0.84rem;
+}
+
+.account-order-detail-card {
+    margin-top: 20px;
+    padding: 24px;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    border: 1.5px solid var(--purple);
+    box-shadow: var(--shadow-lg);
+    display: grid;
+    gap: 16px;
+}
+
+.account-profile-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.timeline-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+}
+
+.timeline-item {
+    display: grid;
+    grid-template-columns: 14px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+}
+
+.timeline-dot {
+    width: 12px;
+    height: 12px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--purple);
+    border: 2px solid var(--champagne);
+}
+
+.timeline-content strong {
+    display: block;
+    color: var(--dark-purple);
+    font-size: 0.92rem;
+}
+
+.timeline-content span {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.timeline-content p {
+    margin: 4px 0 0 !important;
+    font-size: 0.86rem !important;
+}
+
+/* Admin KPI Grid & Data Tables */
+
+.admin-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.admin-kpi-card {
+    padding: 18px 20px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-sm);
+    display: grid;
+    gap: 4px;
+}
+
+.admin-kpi-card span {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--gold-text);
+}
+
+.admin-kpi-card strong {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.55rem;
+    color: var(--dark-purple);
+}
+
+.admin-kpi-card small {
+    font-size: 0.8rem;
+    color: var(--muted);
+}
+
+.admin-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.admin-filter-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    flex: 1 1 320px;
+}
+
+.admin-filter-inputs input,
+.admin-filter-inputs select {
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.9rem;
+    min-width: 170px;
+}
+
+.admin-table-wrap {
+    overflow-x: auto;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    box-shadow: var(--shadow-sm);
+}
+
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    text-align: left;
+}
+
+.admin-table th,
+.admin-table td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.admin-table th {
+    background: var(--ivory);
+    color: var(--dark-purple);
+    font-weight: 700;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.admin-prod-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 210px;
+}
+
+.admin-prod-thumb {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--ivory);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.admin-prod-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.admin-prod-thumb .product-svg-artwork {
+    width: 30px;
+    height: 30px;
+}
+
+.admin-subline {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.admin-stock-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.admin-stock-inline input {
+    width: 68px;
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+}
+
+.admin-stock-inline .secondary-button,
+.admin-row-actions .secondary-button {
+    margin: 0 !important;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+}
+
+.admin-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.admin-modal-card {
+    max-width: 780px;
+}
+
+.admin-product-form,
+.admin-status-form {
+    display: grid;
+    gap: 14px;
+}
+
+.admin-checkbox-inline-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.admin-check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.88rem;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.admin-image-upload-box {
+    padding: 14px;
+    border-radius: var(--radius-sm);
+    background: var(--background);
+    border: 1px dashed var(--border-strong);
+    display: grid;
+    gap: 10px;
+}
+
+.admin-upload-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.admin-upload-btn {
+    margin: 0 !important;
+    cursor: pointer;
+}
+
+.admin-image-preview {
+    width: 96px;
+    height: 96px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+}
+
+.admin-image-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.admin-taxonomy-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.admin-fieldset {
+    padding: 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-strong);
+    display: grid;
+    gap: 6px;
+}
+
+.admin-fieldset legend {
+    padding: 0 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--dark-purple);
+}
+
+@media (max-width: 900px) {
+    .account-profile-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .admin-taxonomy-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .admin-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+}
+

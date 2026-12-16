@@ -203,7 +203,12 @@
             return window.JewelWiseCatalogue.resolveImageUrl(rawUrl);
         }
         const trimmed = rawUrl.trim();
-        return trimmed.startsWith("/assets/") ? trimmed.slice(1) : trimmed;
+        if (trimmed.startsWith("/assets/")) return trimmed.slice(1);
+        if (trimmed.startsWith("/api/")) {
+            const origin = String(getApiBase() || "").replace(/\/api\/?$/, "");
+            return origin ? `${origin}${trimmed}` : trimmed;
+        }
+        return trimmed;
     }
 
     function inferSvgTypeFromCategory(categoryName) {
@@ -345,7 +350,11 @@
     async function createOrderApi(orderPayload) {
         const response = await fetch(`${getApiBase()}/orders`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Requested-With": "XMLHttpRequest"
+            },
             body: JSON.stringify(orderPayload)
         });
         if (!response.ok) {
@@ -357,7 +366,11 @@
     async function processSimulatedPaymentApi(orderId, paymentPayload) {
         const response = await fetch(`${getApiBase()}/orders/${encodeURIComponent(String(orderId))}/payment`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Requested-With": "XMLHttpRequest"
+            },
             body: JSON.stringify(paymentPayload)
         });
         if (!response.ok) {
@@ -367,7 +380,9 @@
     }
 
     async function fetchOrderApi(orderId) {
-        const response = await fetch(`${getApiBase()}/orders/${encodeURIComponent(String(orderId))}`);
+        const response = await fetch(`${getApiBase()}/orders/${encodeURIComponent(String(orderId))}`, {
+            credentials: "include"
+        });
         if (!response.ok) {
             throw await extractApiErrorMessage(response, `Could not retrieve order details (HTTP ${response.status}).`);
         }
@@ -520,9 +535,40 @@
         setText("modalSpecStyle", product.styleCharacteristics || customer.style || (product.tags || []).slice(0, 4).join(", "));
         setText("modalSpecCare", product.careInstructions || customer.careTip);
 
-        // Reset cart bar state inside modal
+        // Reset cart bar & stock state inside modal
         const qtyInput = document.getElementById("modalQuantityInput");
-        if (qtyInput) qtyInput.value = "1";
+        const stockCount = typeof product.stockQuantity === "number" ? product.stockQuantity : 25;
+        const isOutOfStock = product.available === false || stockCount <= 0;
+        if (qtyInput) {
+            qtyInput.value = "1";
+            qtyInput.max = String(Math.max(1, Math.min(10, stockCount)));
+            qtyInput.disabled = isOutOfStock;
+        }
+        const modalAddBtn = document.getElementById("modalAddToCartBtn");
+        if (modalAddBtn) {
+            modalAddBtn.disabled = isOutOfStock;
+            modalAddBtn.textContent = isOutOfStock ? "Out of Stock" : "Add to Cart";
+        }
+        const modalPriceEl = document.getElementById("modalProductPrice");
+        if (modalPriceEl) {
+            const existingStock = document.getElementById("modalStockBadge");
+            const badgeText = isOutOfStock
+                ? "Out of Stock"
+                : stockCount <= 5
+                    ? `Only ${stockCount} left in stock`
+                    : `In Stock (${stockCount} available)`;
+            const badgeClass = isOutOfStock ? "stock-badge is-out" : stockCount <= 5 ? "stock-badge is-low" : "stock-badge is-in";
+            if (existingStock) {
+                existingStock.className = badgeClass;
+                existingStock.textContent = badgeText;
+            } else if (typeof document.createElement === "function" && typeof modalPriceEl.insertAdjacentElement === "function") {
+                const span = document.createElement("span");
+                span.id = "modalStockBadge";
+                span.className = badgeClass;
+                span.textContent = badgeText;
+                modalPriceEl.insertAdjacentElement("afterend", span);
+            }
+        }
         const feedbackEl = document.getElementById("modalCartFeedback");
         if (feedbackEl) {
             feedbackEl.hidden = true;
@@ -651,11 +697,26 @@
     // SHARED PRODUCT CARD TEMPLATE (SHOP & HOME)
     // ======================================
 
+    function renderStockBadgeHtml(product) {
+        if (!product) return "";
+        const qty = typeof product.stockQuantity === "number" ? product.stockQuantity : 25;
+        if (product.available === false || qty <= 0) {
+            return `<span class="stock-badge is-out">Out of Stock</span>`;
+        }
+        if (qty <= 5) {
+            return `<span class="stock-badge is-low">Low Stock (${escapeHtml(qty)})</span>`;
+        }
+        return "";
+    }
+
     function renderCatalogueCardHtml(product) {
         const simpleMaterial = getSimpleMaterialLabel(product);
         const collectionBadge = formatCollectionBadge(product.collectionTag);
+        const stockCount = typeof product.stockQuantity === "number" ? product.stockQuantity : 25;
+        const isOutOfStock = product.available === false || stockCount <= 0;
+        const stockBadgeHtml = renderStockBadgeHtml(product);
         return `
-            <article class="product-card shop-product-card" data-product-id="${escapeHtml(product.id)}">
+            <article class="product-card shop-product-card${isOutOfStock ? " is-out-of-stock" : ""}" data-product-id="${escapeHtml(product.id)}">
                 <div class="product-image-wrap ${product.imageUrl ? "" : "shop-svg-wrap"} clickable-media" data-action="view-details" data-product-id="${escapeHtml(product.id)}">
                     ${renderProductMediaInner(product)}
                 </div>
@@ -664,6 +725,7 @@
                         <span class="product-category-pill">${escapeHtml(product.category)}</span>
                         <span class="audience-badge">${escapeHtml(product.audienceLabel || "Unisex")}</span>
                         ${collectionBadge ? `<span class="collection-badge">${escapeHtml(collectionBadge)}</span>` : ""}
+                        ${stockBadgeHtml}
                     </div>
                     <h3>
                         <button type="button" class="card-title-btn" data-action="view-details" data-product-id="${escapeHtml(product.id)}">
@@ -686,8 +748,9 @@
                         type="button"
                         class="primary-button add-cart-card-btn"
                         data-action="add-to-cart"
-                        data-product-id="${escapeHtml(product.id)}">
-                        Add to Cart
+                        data-product-id="${escapeHtml(product.id)}"
+                        ${isOutOfStock ? "disabled" : ""}>
+                        ${isOutOfStock ? "Out of Stock" : "Add to Cart"}
                     </button>
                 </div>
             </article>
@@ -2418,8 +2481,33 @@
             }
         }
 
+        async function prefillCheckoutFromAccount() {
+            if (!document.getElementById("navAccountLink")) return;
+            try {
+                const res = await fetch(`${getApiBase()}/auth/me`, { credentials: "include" });
+                if (!res.ok) return;
+                const authData = await res.json();
+                if (!authData || !authData.authenticated) return;
+
+                const profRes = await fetch(`${getApiBase()}/account/profile`, { credentials: "include" });
+                const user = (profRes.ok ? await profRes.json() : authData.user) || authData.user;
+                if (!user) return;
+
+                if (customerNameInput && !customerNameInput.value) customerNameInput.value = user.fullName || "";
+                if (mobileInput && !mobileInput.value) mobileInput.value = user.phone || "";
+                if (emailInput && !emailInput.value) emailInput.value = user.email || "";
+                if (addressInput && !addressInput.value) addressInput.value = user.defaultAddress || "";
+                if (cityInput && !cityInput.value) cityInput.value = user.city || "";
+                if (stateInput && !stateInput.value) stateInput.value = user.state || "";
+                if (pincodeInput && !pincodeInput.value) pincodeInput.value = user.pincode || "";
+            } catch (_err) {
+                // Guest checkout continues smoothly when unauthenticated or offline
+            }
+        }
+
         async function loadCheckoutInitialState() {
             setStatusBanner(null, "");
+            prefillCheckoutFromAccount();
 
             let loadedCart = null;
             try {
@@ -2761,7 +2849,7 @@
     function sanitizeChatNavUrl(rawUrl) {
         if (!rawUrl || typeof rawUrl !== "string") return "shop.html";
         const trimmed = rawUrl.trim();
-        if (/^(index|shop|recommend|about|cart|checkout|success)\.html(\?[A-Za-z0-9_=&%.\-+]*)?$/.test(trimmed)) {
+        if (/^(index|shop|recommend|about|cart|checkout|success|account|admin)\.html(\?[A-Za-z0-9_=&%.\-+]*)?$/.test(trimmed)) {
             return trimmed;
         }
         return "shop.html";
@@ -2770,7 +2858,7 @@
     function sanitizeChatImageUrl(rawUrl) {
         const resolved = resolveProductImageUrl(rawUrl);
         if (!resolved) return "";
-        if (/^(?:assets\/products\/[A-Za-z0-9._-]+|https?:\/\/\S+)$/i.test(resolved)) {
+        if (/^(?:assets\/products\/[A-Za-z0-9._-]+|\/api\/products\/images\/[A-Za-z0-9._-]+|https?:\/\/\S+)$/i.test(resolved)) {
             return resolved;
         }
         return "";
@@ -2873,7 +2961,11 @@
         let timeoutId = null;
         const fetchOptions = {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/json",
+                "X-Requested-With": "XMLHttpRequest"
+            },
             body: JSON.stringify(payload)
         };
 
@@ -3379,6 +3471,64 @@
         });
     }
 
+    async function initAccountNavStatus() {
+        const accountLink = document.getElementById("navAccountLink");
+        if (!accountLink) return;
+        try {
+            const res = await fetch(`${getApiBase()}/auth/me`, { credentials: "include" });
+            if (!res.ok) return;
+            const auth = await res.json();
+            if (!auth || !auth.authenticated || !auth.user) {
+                accountLink.textContent = "Sign In";
+                return;
+            }
+            const firstName = String(auth.user.fullName || "Account").trim().split(/\s+/)[0];
+            accountLink.innerHTML = `${escapeHtml(firstName)} <span id="navNotifBadge" class="nav-notif-badge" hidden>0</span>`;
+
+            if (String(auth.user.role || "").toUpperCase() === "ADMIN" && !document.getElementById("navAdminLink")) {
+                const navEl = document.querySelector(".navbar nav");
+                if (navEl) {
+                    const adminAnchor = document.createElement("a");
+                    adminAnchor.id = "navAdminLink";
+                    adminAnchor.href = "admin.html";
+                    adminAnchor.textContent = "Admin";
+                    navEl.appendChild(adminAnchor);
+                }
+            }
+
+            try {
+                const notifRes = await fetch(`${getApiBase()}/notifications/unread-count`, { credentials: "include" });
+                if (notifRes.ok) {
+                    const notifData = await notifRes.json();
+                    const unread = Number(notifData && notifData.unreadCount) || 0;
+                    const badge = document.getElementById("navNotifBadge");
+                    if (badge && unread > 0) {
+                        badge.textContent = unread > 99 ? "99+" : String(unread);
+                        badge.hidden = false;
+                    }
+                }
+            } catch (_err) {
+                // Ignore unread count failure silently
+            }
+        } catch (_err) {
+            // Keep default Account link when backend is offline
+        }
+    }
+
+    window.JewelWiseUtils = {
+        getApiBase,
+        escapeHtml,
+        formatInrCurrency,
+        formatOrderTimestamp,
+        formatPaymentMethodLabel,
+        resolveProductImageUrl,
+        renderOrderItemMedia,
+        extractApiErrorMessage,
+        toFriendlyApiError,
+        syncCartCount,
+        initAccountNavStatus
+    };
+
     // ======================================
     // BOOTSTRAP
     // ======================================
@@ -3409,6 +3559,7 @@
         if (!isCart && !isCheckout) {
             syncCartCount();
         }
+        initAccountNavStatus();
 
         initChatbotWidget();
 

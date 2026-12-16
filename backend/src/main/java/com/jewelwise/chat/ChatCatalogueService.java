@@ -2,6 +2,8 @@ package com.jewelwise.chat;
 
 import com.jewelwise.product.ProductRepository;
 import com.jewelwise.product.ProductResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -56,7 +58,7 @@ public class ChatCatalogueService {
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern PRODUCT_ID_PATTERN = Pattern.compile(
-            "\\b(RIN|BAN|NEC|EAR|BRA|CHA|PEN)-(\\d{3})\\b",
+            "\\b(RIN|BAN|NEC|EAR|BRA|CHA|PEN|JWL)-(\\d{3,5})\\b",
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern PLATED_TERMS_PATTERN = Pattern.compile(
@@ -79,7 +81,7 @@ public class ChatCatalogueService {
             + "\\b(?:show|find|suggest|recommend|give\\s+me|get|list|display|want|need|any|more|other)?\\s*(?:similar|comparable|related)\\s+(?:products?|items?|pieces?|options?|alternatives?|ones?|jewellery|jewelry|rings?|bands?|necklaces?|chokers?|earrings?|studs?|hoops?|jhumkas?|bracelets?|cuffs?|bangles?|chains?|pendants?|lockets?)\\b"
             + "|\\b(?:similar|alternatives?)\\s+(?:to|for|like)\\b"
             + "|\\b(?:find|show|suggest|recommend|give\\s+me|any|other)\\s+alternatives?\\b"
-            + "|\\b(?:more|other|anything|something|pieces?|items?|options?|products?|rings?|bands?|necklaces?|chokers?|earrings?|studs?|hoops?|jhumkas?|bracelets?|cuffs?|bangles?|chains?|pendants?|lockets?)\\s+like\\s+(?:this|that|it|the\\s+one|what\\s+you\\s+showed|(?:RIN|BAN|NEC|EAR|BRA|CHA|PEN)-\\d{3}|[a-z0-9\\s-]{3,40})\\b"
+            + "|\\b(?:more|other|anything|something|pieces?|items?|options?|products?|rings?|bands?|necklaces?|chokers?|earrings?|studs?|hoops?|jhumkas?|bracelets?|cuffs?|bangles?|chains?|pendants?|lockets?)\\s+like\\s+(?:this|that|it|the\\s+one|what\\s+you\\s+showed|(?:RIN|BAN|NEC|EAR|BRA|CHA|PEN|JWL)-\\d{3,5}|[a-z0-9\\s-]{3,40})\\b"
             + "|\\b(?:show|find)\\s+similar\\b"
             + ")",
             Pattern.CASE_INSENSITIVE
@@ -96,7 +98,7 @@ public class ChatCatalogueService {
     );
 
     private static final Pattern KNOWLEDGE_QUESTION_PATTERN = Pattern.compile(
-            "\\b(why\\s+is|why\\s+are|why\\s+does|why\\s+do|costlier\\s+than|more\\s+expensive\\s+than|pricier\\s+than|how\\s+much\\s+gold|is\\s+.+?\\s+similar\\s+to\\s+.+|is\\s+white\\s+gold\\s+the\\s+same|are\\s+lab[-\\s]?grown|lab[-\\s]?grown|lab[-\\s]?created|hpht|cvd|4cs|4\\s+cs|four\\s+cs|hallmark|hallmarking|bis\\s+hallmark|huid|18k|22k|24k|14k|karat|karats|moissanite|mohs|vermeil|palladium|rhodium|bezel\\s+setting|prong\\s+setting|pav[eé]|halo\\s+setting|channel\\s+setting|solitaire|choker|jhumka|tennis\\s+bracelet|filigree|kundan|meenkari|terminology|tarnish|tarnishes|tarnishing|turn\\s+black|turning\\s+black)\\b",
+            "\\b(why\\s+is|why\\s+are|why\\s+does|why\\s+do|costlier\\s+than|more\\s+expensive\\s+than|pricier\\s+than|how\\s+much\\s+gold|(?:is|are)\\s+(?:[a-z0-9-]+\\s+){1,4}(?:the\\s+same\\s+as|similar\\s+to|identical\\s+to|equivalent\\s+to)|are\\s+lab[-\\s]?grown|lab[-\\s]?grown|lab[-\\s]?created|hpht|cvd|4cs|4\\s+cs|four\\s+cs|hallmark|hallmarking|bis\\s+hallmark|huid|18k|22k|24k|14k|karat|karats|moissanite|mohs|vermeil|palladium|rhodium|bezel\\s+setting|prong\\s+setting|pav[eé]|halo\\s+setting|channel\\s+setting|solitaire|choker|jhumka|tennis\\s+bracelet|filigree|kundan|meenkari|terminology|tarnish|tarnishes|tarnishing|turn\\s+black|turning\\s+black)\\b",
             Pattern.CASE_INSENSITIVE
     );
 
@@ -176,9 +178,16 @@ public class ChatCatalogueService {
     private record SubjectMatch(int start, int end, String label, String baseMaterial) {}
 
     private final ProductRepository products;
+    private final JdbcTemplate jdbc;
 
     public ChatCatalogueService(ProductRepository products) {
+        this(products, null);
+    }
+
+    @Autowired
+    public ChatCatalogueService(ProductRepository products, JdbcTemplate jdbc) {
         this.products = products;
+        this.jdbc = jdbc;
     }
 
     public record ExtractedPreferences(
@@ -251,16 +260,47 @@ public class ChatCatalogueService {
             boolean solidGold
     ) {}
 
+    public record CustomerChatProfile(
+            long userId,
+            String firstName,
+            String preferredMaterial,
+            String preferredCategory,
+            String preferredOutfit,
+            String preferredType,
+            BigDecimal preferredBudget,
+            List<String> pastCategories,
+            List<String> pastMaterials,
+            List<String> recentPurchasedProductIds,
+            List<String> recentPurchasedSummaries
+    ) {
+        public boolean hasSavedPreferences() {
+            return preferredMaterial != null || preferredCategory != null
+                    || preferredOutfit != null || preferredType != null || preferredBudget != null;
+        }
+    }
+
     public record CatalogueContext(
             ExtractedPreferences preferences,
             List<ScoredProduct> topCandidates,
             Map<String, ScoredProduct> allProductsById,
             Map<String, Object> metadata,
-            String promptCatalogueBlock
-    ) {}
+            String promptCatalogueBlock,
+            CustomerChatProfile customerProfile,
+            boolean personalizedApplied
+    ) {
+        public CatalogueContext(
+                ExtractedPreferences preferences,
+                List<ScoredProduct> topCandidates,
+                Map<String, ScoredProduct> allProductsById,
+                Map<String, Object> metadata,
+                String promptCatalogueBlock
+        ) {
+            this(preferences, topCandidates, allProductsById, metadata, promptCatalogueBlock, null, false);
+        }
+    }
 
     public CatalogueContext buildContext(String currentMessage, List<ChatHistoryMessage> history, int maxCandidates) {
-        return buildContext(currentMessage, history, maxCandidates, null);
+        return buildContext(currentMessage, history, maxCandidates, null, null);
     }
 
     public CatalogueContext buildContext(
@@ -269,11 +309,40 @@ public class ChatCatalogueService {
             int maxCandidates,
             String contextProductId
     ) {
+        return buildContext(currentMessage, history, maxCandidates, contextProductId, null);
+    }
+
+    public CatalogueContext buildContext(
+            String currentMessage,
+            List<ChatHistoryMessage> history,
+            int maxCandidates,
+            String contextProductId,
+            Long authenticatedUserId
+    ) {
         String safeCurrent = currentMessage == null ? "" : currentMessage.trim();
         List<ProductResponse> allProducts = products.search(null, null, null, null, null, null, null, null, "price_asc");
         Map<String, Object> metadata = products.getCatalogueMetadata();
 
         ExtractedPreferences prefs = extractPreferences(safeCurrent, history, contextProductId, allProducts);
+        CustomerChatProfile customerProfile = loadCustomerChatProfile(authenticatedUserId, allProducts);
+        boolean personalizedApplied = false;
+
+        if (customerProfile != null && prefs.intent() == ChatIntent.PRODUCT_DISCOVERY) {
+            boolean explicitPersonalRequest = containsAny(
+                    prefs.currentLower(),
+                    "for me", "my profile", "my preferences", "my style", "my taste",
+                    "based on my", "suit me", "suits me", "for my style", "personalize", "personalised"
+            );
+            if (!prefs.hasActiveScoringCriteria() || explicitPersonalRequest) {
+                ExtractedPreferences enriched = applyCustomerProfileDefaults(prefs, customerProfile);
+                if (!enriched.equals(prefs)) {
+                    prefs = enriched;
+                    personalizedApplied = true;
+                } else if (!customerProfile.recentPurchasedProductIds().isEmpty() || customerProfile.hasSavedPreferences()) {
+                    personalizedApplied = true;
+                }
+            }
+        }
 
         Map<String, ScoredProduct> allById = new LinkedHashMap<>();
         ProductResponse refProduct = null;
@@ -306,10 +375,10 @@ public class ChatCatalogueService {
 
         List<ScoredProduct> selected = prefs.isSimilarProductsIntent()
                 ? selectSimilarCandidates(prefs, refProduct, evaluated, effectiveCandidateLimit)
-                : selectTopCandidates(prefs, evaluated, allById, effectiveCandidateLimit);
-        String promptBlock = buildPromptCatalogueBlock(prefs, refProduct, selected, metadata);
+                : selectTopCandidates(prefs, evaluated, allById, effectiveCandidateLimit, customerProfile);
+        String promptBlock = buildPromptCatalogueBlock(prefs, refProduct, selected, metadata, customerProfile);
 
-        return new CatalogueContext(prefs, selected, allById, metadata, promptBlock);
+        return new CatalogueContext(prefs, selected, allById, metadata, promptBlock, customerProfile, personalizedApplied);
     }
 
     public ExtractedPreferences extractPreferences(String currentMessage, List<ChatHistoryMessage> history) {
@@ -923,7 +992,8 @@ public class ChatCatalogueService {
             ExtractedPreferences prefs,
             List<ScoredProduct> evaluated,
             Map<String, ScoredProduct> allById,
-            int maxCandidates
+            int maxCandidates,
+            CustomerChatProfile customerProfile
     ) {
         if (maxCandidates <= 0) {
             return List.of();
@@ -966,6 +1036,11 @@ public class ChatCatalogueService {
         }
 
         Comparator<ScoredProduct> comparator = (a, b) -> {
+            // Prefer currently in-stock items ahead of sold-out items
+            boolean stockA = a.product().stockQuantity() > 0;
+            boolean stockB = b.product().stockQuantity() > 0;
+            if (stockA != stockB) return stockA ? -1 : 1;
+
             int kwA = keywordRelevance(a.product(), prefs.searchTokens());
             int kwB = keywordRelevance(b.product(), prefs.searchTokens());
 
@@ -975,6 +1050,11 @@ public class ChatCatalogueService {
                 if (Double.compare(sb, sa) != 0) return Double.compare(sb, sa);
             }
             if (kwB != kwA) return Integer.compare(kwB, kwA);
+            if (customerProfile != null) {
+                int pA = purchaseHistoryAffinity(a.product(), customerProfile);
+                int pB = purchaseHistoryAffinity(b.product(), customerProfile);
+                if (pB != pA) return Integer.compare(pB, pA);
+            }
             if (prefs.audience() != null) {
                 boolean audA = matchesAudience(a.product().audience(), prefs.audience());
                 boolean audB = matchesAudience(b.product().audience(), prefs.audience());
@@ -996,7 +1076,7 @@ public class ChatCatalogueService {
         List<ScoredProduct> sorted = new ArrayList<>(evaluated);
         sorted.sort(comparator);
 
-        if (prefs.hasActiveScoringCriteria() || !prefs.searchTokens().isEmpty()) {
+        if (prefs.hasActiveScoringCriteria() || !prefs.searchTokens().isEmpty() || customerProfile != null) {
             for (ScoredProduct sp : sorted) {
                 if (ordered.size() >= maxCandidates) break;
                 ordered.putIfAbsent(sp.product().id(), sp);
@@ -1092,17 +1172,37 @@ public class ChatCatalogueService {
             ExtractedPreferences prefs,
             ProductResponse refProduct,
             List<ScoredProduct> candidates,
-            Map<String, Object> metadata
+            Map<String, Object> metadata,
+            CustomerChatProfile customerProfile
     ) {
         StringBuilder sb = new StringBuilder();
         sb.append("CATALOGUE SUMMARY:\n");
-        sb.append("- Live products: ").append(metadata.getOrDefault("totalProducts", 70))
-                .append(" across 7 categories (Rings, Bands, Necklaces, Earrings, Bracelets, Chains, Pendants; 10 each).\n");
+        sb.append("- Live active products: ").append(metadata.getOrDefault("totalProducts", 70))
+                .append(" across 7 categories (Rings, Bands, Necklaces, Earrings, Bracelets, Chains, Pendants).\n");
         sb.append("- Price range: ₹").append(metadata.getOrDefault("minPrice", 499))
                 .append(" to ₹").append(metadata.getOrDefault("maxPrice", 40361)).append(" INR.\n");
         sb.append("- Delivery: Free insured delivery >= ₹2,000 (₹99 below ₹2,000).\n");
         sb.append("- Scoring weights: Budget (30%), Category (25%), Material (20%), Outfit (15%), Type (10%).\n");
-        sb.append("- Analysis context: ").append(prefs.toSummaryLine()).append("\n\n");
+        sb.append("- Analysis context: ").append(prefs.toSummaryLine()).append("\n");
+
+        if (customerProfile != null) {
+            sb.append("\nSIGNED-IN CUSTOMER PROFILE & PURCHASE HISTORY (Use to tailor suggestions gently without inventing data):\n");
+            sb.append("- Customer: ").append(customerProfile.firstName()).append("\n");
+            if (customerProfile.hasSavedPreferences()) {
+                sb.append("- Saved Preferences:");
+                if (customerProfile.preferredMaterial() != null) sb.append(" Material=").append(customerProfile.preferredMaterial());
+                if (customerProfile.preferredCategory() != null) sb.append(" Category=").append(customerProfile.preferredCategory());
+                if (customerProfile.preferredOutfit() != null) sb.append(" Outfit=").append(customerProfile.preferredOutfit());
+                if (customerProfile.preferredType() != null) sb.append(" Occasion=").append(customerProfile.preferredType());
+                if (customerProfile.preferredBudget() != null) sb.append(" Budget<=INR ").append(formatInr(customerProfile.preferredBudget()));
+                sb.append("\n");
+            }
+            if (!customerProfile.recentPurchasedSummaries().isEmpty()) {
+                sb.append("- Confirmed Past Purchases: ")
+                        .append(String.join("; ", customerProfile.recentPurchasedSummaries())).append("\n");
+            }
+        }
+        sb.append("\n");
 
         if (prefs.isSimilarProductsIntent()) {
             sb.append("SIMILARITY REQUEST CONTEXT:\n");
@@ -1137,11 +1237,11 @@ public class ChatCatalogueService {
 
         if (prefs.intent() == ChatIntent.JEWELWISE_HELP) {
             sb.append("VERIFIED JEWELWISE APPLICATION CAPABILITIES (ONLY describe features below; never invent unimplemented ones):\n");
-            sb.append("- Pages: index.html (Home), shop.html (70-piece Catalogue + Filters), recommend.html (Find Jewellery Preference Finder), about.html (About), cart.html (Cart), checkout.html (Simulated Checkout), success.html (Order Confirmation).\n");
+            sb.append("- Pages: index.html (Home), shop.html (Live Catalogue + Filters), recommend.html (Find Jewellery Preference Finder), account.html (Customer Sign-In, Profile Preferences, Order History & Status Timeline, Notifications), admin.html (Admin Product/Inventory, Order & Customer Management), about.html (About), cart.html (Cart), checkout.html (Simulated Checkout), success.html (Order Confirmation).\n");
             sb.append("- Shop Filters (shop.html): keyword/ID search (#shopSearchInput), Material dropdown, Max Budget dropdown (Under INR 1,500 to 50,000), Sort By (Featured, Price Asc/Desc, Name A-Z), Shop For audience pills (All/Women/Men/Unisex), Category tabs, Reset All Filters.\n");
             sb.append("- Preference Finder (recommend.html): 5 optional fields — Maximum Budget in INR (30%), Category (25%, 50% compatible credit for Rings<->Bands and Necklaces<->Chains<->Pendants), Material (20%), Outfit (15%), Usage Type (10%).\n");
             sb.append("- Recommendation Tiers & Troubleshooting: Exact Match (100%), Close Match (70-99%), Alternative (<70% always visible with Satisfied/Partial/Unsatisfied breakdowns). Reset to Any clears fields; offline fallback uses built-in sample data if /api/products is unreachable. AI Outfit Matcher previews uploaded outfit images in-browser.\n");
-            sb.append("- Chatbot Fallback & Retry: If Gemini is unconfigured, rate-limited, or times out (28s backend / 35s client), Catalogue Mode answers knowledge, comparisons, Help Centre, and catalogue queries deterministically.\n\n");
+            sb.append("- Chatbot Personalization & Fallback: Signed-in customers receive recommendations tailored to saved profile preferences and confirmed purchase history using live MySQL products. If Gemini is unavailable or times out (28s backend / 35s client), Catalogue Mode answers deterministically.\n\n");
         }
 
         if (candidates.isEmpty()) {
@@ -1158,6 +1258,7 @@ public class ChatCatalogueService {
                     .append(" | Cat=").append(p.category())
                     .append(" | Aud=").append(p.audience())
                     .append(" | ₹").append(formatInr(p.price()))
+                    .append(" | Stock=").append(p.stockQuantity() > 0 ? "In stock (" + p.stockQuantity() + ")" : "Out of stock")
                     .append(" | Spec=").append(sp.materialIntegrityNote())
                     .append(" | Finish=").append(safeText(p.finish(), "Classic"));
             if (p.illustrativeSpecification()) {
@@ -1840,5 +1941,148 @@ public class ChatCatalogueService {
         if (val == null) return "";
         String t = val.trim();
         return t.length() <= max ? t : t.substring(0, max - 3) + "...";
+    }
+
+    private CustomerChatProfile loadCustomerChatProfile(Long userId, List<ProductResponse> allProducts) {
+        if (jdbc == null || userId == null) {
+            return null;
+        }
+        try {
+            List<Map<String, Object>> userRows = jdbc.queryForList(
+                    """
+                    SELECT full_name, preferred_material, preferred_category, preferred_outfit,
+                           preferred_type, preferred_budget
+                    FROM users WHERE user_id = ? AND is_active = TRUE
+                    """,
+                    userId
+            );
+            if (userRows.isEmpty()) {
+                return null;
+            }
+            Map<String, Object> u = userRows.get(0);
+            String fullName = Objects.toString(u.get("full_name"), "Customer").trim();
+            String firstName = fullName.contains(" ") ? fullName.substring(0, fullName.indexOf(' ')) : fullName;
+
+            String prefMaterial = nullablePref(u.get("preferred_material"));
+            String prefCategory = nullablePref(u.get("preferred_category"));
+            String prefOutfit = nullablePref(u.get("preferred_outfit"));
+            String prefType = nullablePref(u.get("preferred_type"));
+            BigDecimal prefBudget = u.get("preferred_budget") instanceof BigDecimal bd && bd.compareTo(BigDecimal.ZERO) > 0
+                    ? bd : null;
+
+            List<Map<String, Object>> orderItems = jdbc.queryForList(
+                    """
+                    SELECT oi.product_id, oi.product_name, o.order_id
+                    FROM order_items oi
+                    JOIN orders o ON o.order_id = oi.order_id
+                    WHERE o.user_id = ?
+                      AND (o.payment_status = 'SUCCESS'
+                           OR o.order_status IN ('CONFIRMED','PROCESSING','PACKED','SHIPPED','OUT_FOR_DELIVERY','DELIVERED'))
+                    ORDER BY o.created_at DESC, oi.order_item_id DESC
+                    LIMIT 8
+                    """,
+                    userId
+            );
+
+            List<String> purchasedIds = new ArrayList<>();
+            List<String> purchasedSummaries = new ArrayList<>();
+            Set<String> pastCategories = new LinkedHashSet<>();
+            Set<String> pastMaterials = new LinkedHashSet<>();
+
+            for (Map<String, Object> item : orderItems) {
+                String pid = Objects.toString(item.get("product_id"), "");
+                String pname = Objects.toString(item.get("product_name"), pid);
+                if (!pid.isBlank() && !purchasedIds.contains(pid)) {
+                    purchasedIds.add(pid);
+                    purchasedSummaries.add(pname + " (" + pid + ")");
+                }
+                ProductResponse prod = findProductById(allProducts, pid);
+                if (prod != null) {
+                    if (prod.category() != null) pastCategories.add(prod.category());
+                    if (prod.materials() != null) pastMaterials.addAll(prod.materials());
+                }
+            }
+
+            return new CustomerChatProfile(
+                    userId,
+                    firstName,
+                    prefMaterial,
+                    prefCategory,
+                    prefOutfit,
+                    prefType,
+                    prefBudget,
+                    List.copyOf(pastCategories),
+                    List.copyOf(pastMaterials),
+                    List.copyOf(purchasedIds),
+                    List.copyOf(purchasedSummaries)
+            );
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    private ExtractedPreferences applyCustomerProfileDefaults(ExtractedPreferences prefs, CustomerChatProfile profile) {
+        String category = prefs.category() != null ? prefs.category() : profile.preferredCategory();
+        String material = prefs.material() != null ? prefs.material() : profile.preferredMaterial();
+        String outfit = prefs.outfit() != null ? prefs.outfit() : profile.preferredOutfit();
+        String type = prefs.type() != null ? prefs.type() : profile.preferredType();
+        BigDecimal maxBudget = prefs.maxBudget() != null ? prefs.maxBudget() : profile.preferredBudget();
+
+        if (material == null && !profile.pastMaterials().isEmpty()) {
+            material = profile.pastMaterials().get(0);
+        }
+        if (category == null && !profile.pastCategories().isEmpty()) {
+            category = profile.pastCategories().get(0);
+        }
+
+        List<String> mats = new ArrayList<>(prefs.materialsMentioned());
+        if (material != null && !mats.contains(material)) {
+            mats.add(material);
+        }
+
+        return new ExtractedPreferences(
+                prefs.intent(),
+                prefs.comparisonSubjects(),
+                List.copyOf(mats),
+                category,
+                material,
+                outfit,
+                type,
+                prefs.audience(),
+                maxBudget,
+                prefs.minBudget(),
+                prefs.solidGoldRequested(),
+                prefs.affordableRequested(),
+                prefs.luxuryRequested(),
+                prefs.explicitProductIds(),
+                prefs.referenceProductId(),
+                prefs.excludedProductIds(),
+                prefs.searchTokens(),
+                prefs.currentLower()
+        );
+    }
+
+    private int purchaseHistoryAffinity(ProductResponse p, CustomerChatProfile profile) {
+        if (p == null || profile == null) return 0;
+        int score = 0;
+        // Favor fresh items the customer has not already bought in matching categories/materials
+        boolean alreadyBought = profile.recentPurchasedProductIds().stream()
+                .anyMatch(id -> id.equalsIgnoreCase(p.id()));
+        if (!alreadyBought) {
+            score += 2;
+        }
+        if (profile.pastMaterials().stream().anyMatch(m -> hasBaseMaterial(p, m))) {
+            score += 3;
+        }
+        if (profile.pastCategories().stream().anyMatch(c -> c.equalsIgnoreCase(p.category()))) {
+            score += 2;
+        }
+        return score;
+    }
+
+    private String nullablePref(Object raw) {
+        if (raw == null) return null;
+        String s = String.valueOf(raw).trim();
+        return (s.isEmpty() || s.equalsIgnoreCase("any") || s.equalsIgnoreCase("all")) ? null : s;
     }
 }

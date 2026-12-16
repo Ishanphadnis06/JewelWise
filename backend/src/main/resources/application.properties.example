@@ -1,0 +1,39 @@
+# Copy this file to backend/src/main/resources/application.properties (ignored by Git)
+# and fill in your local MySQL credentials or supply them via environment variables.
+
+spring.application.name=jewelwise-backend
+server.port=8080
+
+# MySQL 8+ DataSource
+spring.datasource.url=${DB_URL:jdbc:mysql://localhost:3306/jewelwise?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8}
+spring.datasource.username=${DB_USERNAME:root}
+spring.datasource.password=${DB_PASSWORD:CHANGE_ME_MYSQL_PASSWORD}
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+# JPA / Hibernate (schema & additive columns managed cleanly by SQL migrations + SchemaInitializer)
+spring.jpa.hibernate.ddl-auto=none
+spring.jpa.show-sql=false
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQL8Dialect
+
+# Multipart upload limit for Admin product images (5 MB enforced in ProductImageStorageService)
+spring.servlet.multipart.max-file-size=6MB
+spring.servlet.multipart.max-request-size=6MB
+
+# Product image upload storage directory (served at GET /api/products/images/{filename})
+app.upload.dir=${JEWELWISE_UPLOAD_DIR:./uploads/products}
+
+# CORS origins (comma-separated, e.g. http://localhost:5500,http://127.0.0.1:5500)
+app.cors.allowed-origins=${APP_CORS_ALLOWED_ORIGINS:*}
+
+# Gemini AI Chatbot (optional — deterministic catalogue mode runs cleanly when key is absent)
+gemini.api-key=${GEMINI_API_KEY:}
+gemini.model=${GEMINI_MODEL:gemini-4-hydrogen}
+gemini.base-url=https://generativelanguage.googleapis.com/v1beta
+gemini.connect-timeout-ms=5000
+gemini.request-timeout-ms=28000
+gemini.max-history-messages=10
+gemini.max-catalogue-candidates=14
+
+# Optional environment admin bootstrap (leave blank to register the first admin via frontend/admin.html)
+app.admin.bootstrap-email=${JEWELWISE_ADMIN_EMAIL:}
+app.admin.bootstrap-password=${JEWELWISE_ADMIN_PASSWORD:}

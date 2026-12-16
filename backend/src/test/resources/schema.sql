@@ -1,3 +1,7 @@
+DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS order_status_history;
+DROP TABLE IF EXISTS user_sessions;
+DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS order_items;
 DROP TABLE IF EXISTS orders;
@@ -53,6 +57,7 @@ CREATE TABLE products (
   illustrative_specification BOOLEAN NOT NULL DEFAULT TRUE,
   image_url VARCHAR(500),
   is_available BOOLEAN NOT NULL DEFAULT TRUE,
+  stock_quantity INT NOT NULL DEFAULT 25,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_product_category FOREIGN KEY (category_id) REFERENCES categories(category_id)

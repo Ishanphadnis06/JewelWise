@@ -1,0 +1,12 @@
+# Optional additive properties to place in your local
+# backend/src/main/resources/application.properties (never commit real secrets).
+# Note: JewelWise already reads GEMINI_API_KEY and GEMINI_MODEL directly from
+# OS / PowerShell environment variables even if omitted from application.properties.
+
+gemini.api-key=${GEMINI_API_KEY:}
+gemini.model=${GEMINI_MODEL:gemini-4-hydrogen}
+gemini.base-url=https://generativelanguage.googleapis.com/v1beta
+gemini.connect-timeout-ms=5000
+gemini.request-timeout-ms=28000
+gemini.max-history-messages=10
+gemini.max-catalogue-candidates=14
