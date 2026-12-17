@@ -1,5 +1,7 @@
 package com.jewelwise.chat;
 
+import com.jewelwise.product.ProductResponse;
+
 import com.jewelwise.product.ProductRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
