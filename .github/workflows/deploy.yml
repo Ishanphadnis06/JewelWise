@@ -1,0 +1,118 @@
+name: JewelWise Production Deploy (Manual Gated)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target deployment environment
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      image_tag:
+        description: Container image tag (defaults to short commit SHA)
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  verify-release-gate:
+    name: Verify Release & Secrets Configuration
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute release image tag
+        id: meta
+        run: |
+          TAG="${{ inputs.image_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="sha-$(git rev-parse --short HEAD)"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Verify required deployment secrets before rollout
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          missing=0
+          for var in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY; do
+            eval val=\$$var
+            if [ -z "$val" ]; then
+              echo "::error::Missing GitHub Environment secret '$var' in '${{ inputs.environment }}' environment."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Configure DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY (and optional DEPLOY_PATH) in GitHub Settings -> Environments -> ${{ inputs.environment }}."
+            exit 1
+          fi
+
+  build-and-push-images:
+    name: Build & Publish Container Images (GHCR)
+    needs: verify-release-gate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/jewelwise-backend:${{ needs.verify-release-gate.outputs.tag }}
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          tags: ghcr.io/${{ github.repository_owner }}/jewelwise-frontend:${{ needs.verify-release-gate.outputs.tag }}
+
+  deploy-target-host:
+    name: Roll Out Application Containers via SSH
+    needs: [verify-release-gate, build-and-push-images]
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - name: Deploy updated backend/frontend containers without touching external MySQL or uploads volume
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -euo pipefail
+            cd "${{ secrets.DEPLOY_PATH || '/opt/jewelwise' }}"
+            docker compose --env-file .env pull || true
+            docker compose --env-file .env up -d --build --remove-orphans
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:${BACKEND_BIND_PORT:-8080}/api/health | grep -q '"status":"UP"'; then
+                echo "JewelWise backend healthcheck passed!"
+                exit 0
+              fi
+              sleep 2
+            done
+            echo "Healthcheck failed after deployment!"
+            exit 1

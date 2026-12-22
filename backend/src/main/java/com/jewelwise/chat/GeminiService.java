@@ -48,6 +48,25 @@ public class GeminiService {
             List<String> followUpPrompts
     ) {}
 
+    public record StructuredOutfitRecognition(
+            String outfitType,
+            List<String> dominantColors,
+            List<String> secondaryColors,
+            String overallAesthetic,
+            String style,
+            String pattern,
+            List<String> visibleEmbellishments,
+            String formality,
+            String suggestedOccasion,
+            List<String> recommendedJewelleryStyles,
+            List<String> recommendedMetalTones,
+            List<String> suitableFinishes,
+            List<String> suggestedGemstoneColors,
+            List<String> stylingSuggestions,
+            double confidence,
+            String uncertaintyNote
+    ) {}
+
     public record GeminiResult(
             Status status,
             StructuredChatOutput output,
@@ -56,6 +75,17 @@ public class GeminiService {
     ) {
         public boolean isSuccess() {
             return status == Status.SUCCESS && output != null;
+        }
+    }
+
+    public record OutfitGeminiResult(
+            Status status,
+            StructuredOutfitRecognition recognition,
+            String modelUsed,
+            String userSafeNotice
+    ) {
+        public boolean isSuccess() {
+            return status == Status.SUCCESS && recognition != null;
         }
     }
 
@@ -204,6 +234,144 @@ public class GeminiService {
         }
     }
 
+    public OutfitGeminiResult analyzeOutfitImage(
+            byte[] imageBytes,
+            String imageMimeType,
+            String preferredBudgetText,
+            String preferredCategory,
+            String preferredMaterial,
+            String preferredOccasion
+    ) {
+        if (!config.isConfigured()) {
+            return new OutfitGeminiResult(
+                    Status.NOT_CONFIGURED,
+                    null,
+                    config.getModel(),
+                    "Automated AI outfit analysis is currently unavailable because Gemini AI is not configured on the server. Please use the Preference Finder above."
+            );
+        }
+        if (imageBytes == null || imageBytes.length == 0 || imageMimeType == null || imageMimeType.isBlank()) {
+            return new OutfitGeminiResult(
+                    Status.API_ERROR,
+                    null,
+                    config.getModel(),
+                    "A valid outfit image is required for AI outfit recognition."
+            );
+        }
+
+        String endpoint = config.buildGenerateContentEndpoint();
+        Map<String, Object> requestPayload = buildOutfitRequestPayload(
+                imageBytes,
+                imageMimeType,
+                preferredBudgetText,
+                preferredCategory,
+                preferredMaterial,
+                preferredOccasion
+        );
+        String payloadJson = jsonMapper.writeValueAsString(requestPayload);
+
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Content-Type", "application/json");
+        headers.put("x-goog-api-key", config.getApiKey());
+
+        try {
+            TransportResponse response = transport.postJson(endpoint, headers, payloadJson, config.getRequestTimeout());
+            int statusCode = response.statusCode();
+
+            if (statusCode == 401 || statusCode == 403) {
+                log.warn("Gemini Outfit API authentication rejected (HTTP {}) for model {}", statusCode, config.getModel());
+                return new OutfitGeminiResult(
+                        Status.AUTH_ERROR,
+                        null,
+                        config.getModel(),
+                        "Gemini AI authentication failed on the server. Please verify the configured Gemini API key or use the manual Preference Finder."
+                );
+            }
+            if (statusCode == 400) {
+                log.warn("Gemini Outfit API request rejected (HTTP 400) for model {}", config.getModel());
+                return new OutfitGeminiResult(
+                        Status.API_ERROR,
+                        null,
+                        config.getModel(),
+                        "The configured Gemini AI model rejected this image request. Please verify the photo format/model configuration or use the Preference Finder."
+                );
+            }
+            if (statusCode == 429) {
+                log.warn("Gemini Outfit API rate limit / quota exceeded (HTTP 429) for model {}", config.getModel());
+                return new OutfitGeminiResult(
+                        Status.RATE_LIMITED,
+                        null,
+                        config.getModel(),
+                        "Gemini AI quota or rate limit has been reached temporarily. Please wait a moment or use the manual Preference Finder above."
+                );
+            }
+            if (statusCode >= 400 && statusCode < 500) {
+                log.warn("Gemini Outfit API client error (HTTP {}) for model {}", statusCode, config.getModel());
+                return new OutfitGeminiResult(
+                        Status.API_ERROR,
+                        null,
+                        config.getModel(),
+                        "Gemini AI could not complete the outfit image request. Please try again or use the Preference Finder."
+                );
+            }
+            if (statusCode < 200 || statusCode >= 300) {
+                log.warn("Gemini Outfit API unavailable (HTTP {}) for model {}", statusCode, config.getModel());
+                return new OutfitGeminiResult(
+                        Status.SERVICE_UNAVAILABLE,
+                        null,
+                        config.getModel(),
+                        "Gemini AI is temporarily unavailable. Please use the manual Preference Finder above."
+                );
+            }
+
+            StructuredOutfitRecognition parsed = parseOutfitRecognitionBody(response.body());
+            if (parsed == null) {
+                log.warn("Gemini Outfit API returned empty or malformed JSON structure for model {}", config.getModel());
+                return new OutfitGeminiResult(
+                        Status.MALFORMED_RESPONSE,
+                        null,
+                        config.getModel(),
+                        "Gemini AI returned an unexpected response format. Please retry or use the manual Preference Finder above."
+                );
+            }
+
+            return new OutfitGeminiResult(Status.SUCCESS, parsed, config.getModel(), null);
+        } catch (HttpTimeoutException ex) {
+            log.warn("Gemini Outfit API timed out after {} ms", config.getRequestTimeout().toMillis());
+            return new OutfitGeminiResult(
+                    Status.TIMEOUT,
+                    null,
+                    config.getModel(),
+                    "Gemini AI image analysis timed out. Please retry with a clearer/smaller image or use the manual Preference Finder."
+            );
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            log.warn("Gemini Outfit API request interrupted");
+            return new OutfitGeminiResult(
+                    Status.SERVICE_UNAVAILABLE,
+                    null,
+                    config.getModel(),
+                    "AI outfit analysis was interrupted. Please retry or use the manual Preference Finder."
+            );
+        } catch (IOException ex) {
+            log.warn("Gemini Outfit API network error: {}", ex.getClass().getSimpleName());
+            return new OutfitGeminiResult(
+                    Status.SERVICE_UNAVAILABLE,
+                    null,
+                    config.getModel(),
+                    "Unable to reach Gemini AI service right now. Please use the manual Preference Finder above."
+            );
+        } catch (RuntimeException ex) {
+            log.warn("Gemini Outfit API unexpected error: {}", ex.getClass().getSimpleName());
+            return new OutfitGeminiResult(
+                    Status.MALFORMED_RESPONSE,
+                    null,
+                    config.getModel(),
+                    "Unable to process the Gemini AI outfit response cleanly. Please retry or use the manual Preference Finder."
+            );
+        }
+    }
+
     Map<String, Object> buildRequestPayload(
             String userMessage,
             List<ChatHistoryMessage> sanitizedHistory,
@@ -274,10 +442,10 @@ public class GeminiService {
                    - Explain ONLY verified implemented features of JewelWise:
                      * Pages: `index.html` (Home), `shop.html` (Live catalogue across Rings, Bands, Necklaces, Earrings, Bracelets, Chains, Pendants), `recommend.html` (Find Jewellery), `account.html` (Customer Login/Register, Profile & Jewellery Preferences, Order History & Status Timeline, Notifications), `admin.html` (Admin Product/Inventory, Order & Customer Management), `about.html` (About), `cart.html` (Cart), `checkout.html` (Simulated academic checkout: UPI, Card, NetBanking, COD), `success.html` (Order confirmation).
                      * Shop filters (`shop.html`): keyword/Product ID search, Material, Max Budget (Under ₹1,500 to ₹50,000), Sort By (Featured, Price Low-High/High-Low, Name A-Z), Shop For audience (All/Women/Men/Unisex), Category tabs, Reset All Filters.
-                     * Recommendation weights (`recommend.html`): Budget (30%), Category (25%, with 50% credit for Rings<->Bands and Necklaces<->Chains<->Pendants), Material (20%), Outfit (15%), Usage Type (10%); Tiers: Exact Match (100%), Close Match (70-99%), Alternative (<70% always displayed with Satisfied/Partial/Unsatisfied breakdowns); Reset to Any button; offline sample fallback if `/api/products` is unreachable. AI Outfit Matcher previews uploaded outfit images in the browser.
+                     * Recommendation weights (`recommend.html`): Budget (30%), Category (25%, with 50% credit for Rings<->Bands and Necklaces<->Chains<->Pendants), Material (20%), Outfit (15%), Usage Type (10%); Tiers: Exact Match (100%), Close Match (70-99%), Alternative (<70% always displayed with Satisfied/Partial/Unsatisfied breakdowns); Reset to Any button; offline sample fallback if `/api/products` is unreachable. AI Outfit Matcher analyses uploaded outfit photographs via multimodal Gemini AI and matches them against real in-stock JewelWise catalogue items with trade-off guidance.
                      * Accounts, Orders & Notifications (`account.html`): Registered customers can manage delivery details and default jewellery preferences, view past orders and status history, and track persistent in-app order/payment notifications.
                      * Delivery & Fallback: Free insured delivery >= ₹2,000 (₹99 below ₹2,000). When Gemini is unavailable or times out, Catalogue Mode answers deterministically and users can click Retry.
-                   - NEVER claim unimplemented features exist (e.g., no automated AI outfit photo vision analysis, no wishlists, no Essential toggles in the current form, no live real-money payment processing). Set `selectedProductIds: []`.
+                   - NEVER claim unimplemented features exist (e.g., no wishlists, no Essential toggles in the current form, no live real-money payment processing). Set `selectedProductIds: []`.
                 4. COMPARISON REQUESTS (compare A and B, difference between, A vs B, which is better, more durable, pros and cons, A or B for daily wear):
                    - Always explain the comparison thoroughly FIRST, covering BOTH sides fairly in the order asked (appearance, durability, tarnishing/maintenance, weight & comfort, price tier, daily wear vs occasional fit, pros & cons).
                    - Explicitly distinguish general jewellery knowledge from illustrative JewelWise catalogue records.
@@ -413,6 +581,224 @@ public class GeminiService {
         } catch (JacksonException ex) {
             return null;
         }
+    }
+
+    Map<String, Object> buildOutfitRequestPayload(
+            byte[] imageBytes,
+            String imageMimeType,
+            String preferredBudgetText,
+            String preferredCategory,
+            String preferredMaterial,
+            String preferredOccasion
+    ) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+
+        Map<String, Object> systemInstruction = new LinkedHashMap<>();
+        systemInstruction.put("parts", List.of(Map.of("text", buildOutfitSystemInstruction())));
+        payload.put("systemInstruction", systemInstruction);
+
+        StringBuilder userPrompt = new StringBuilder();
+        userPrompt.append("Analyse the attached outfit photograph and return structured JSON describing only what is visibly observable.\n");
+        userPrompt.append("Optional customer preferences supplied with the photo:\n");
+        userPrompt.append("- Max Budget: ").append(preferredBudgetText == null || preferredBudgetText.isBlank() ? "Unspecified" : preferredBudgetText).append("\n");
+        userPrompt.append("- Preferred Category: ").append(preferredCategory == null || preferredCategory.isBlank() ? "Any" : preferredCategory).append("\n");
+        userPrompt.append("- Preferred Material: ").append(preferredMaterial == null || preferredMaterial.isBlank() ? "Any" : preferredMaterial).append("\n");
+        userPrompt.append("- Preferred Occasion/Styling: ").append(preferredOccasion == null || preferredOccasion.isBlank() ? "Unspecified" : preferredOccasion).append("\n");
+        userPrompt.append("If image quality, lighting, or framing leaves details unclear, lower `confidence` honestly and state what is uncertain in `uncertaintyNote`.");
+
+        String base64Image = Base64.getEncoder().encodeToString(imageBytes);
+        Map<String, Object> inlineData = new LinkedHashMap<>();
+        inlineData.put("mimeType", imageMimeType);
+        inlineData.put("data", base64Image);
+
+        List<Map<String, Object>> userParts = List.of(
+                Map.of("text", userPrompt.toString()),
+                Map.of("inlineData", inlineData)
+        );
+        payload.put("contents", List.of(Map.of("role", "user", "parts", userParts)));
+
+        Map<String, Object> generationConfig = new LinkedHashMap<>();
+        generationConfig.put("responseMimeType", "application/json");
+        generationConfig.put("responseSchema", buildOutfitResponseSchema());
+        if (supportsThinkingLevel(config.getModel())) {
+            generationConfig.put("thinkingConfig", Map.of("thinkingLevel", "LOW"));
+        }
+        payload.put("generationConfig", generationConfig);
+
+        return payload;
+    }
+
+    private String buildOutfitSystemInstruction() {
+        return """
+                You are an expert fashion & fine-jewellery stylist analysing a customer-uploaded outfit photograph for JewelWise.
+                Carefully examine the actual photograph and produce objective, structured outfit recognition JSON.
+
+                RULES:
+                1. Describe ONLY outfit colours, fabric patterns, embellishments, formality, and styling cues actually visible in the photograph.
+                2. Do NOT fabricate product IDs, prices, or catalogue items in your response—catalogue matching happens on the backend.
+                3. If the photo is blurry, dimly lit, heavily cropped, or does not clearly show an outfit, reflect lower confidence (e.g., 0.25–0.55) and explain the visual limitation in `uncertaintyNote`.
+                4. Provide practical jewellery styling recommendations across metal tones (`Gold`, `Silver`, `Platinum`, `Rose Gold`, `Pearl`), finishes, jewellery styles (`Minimal`, `Statement`, `Delicate`, `Traditional`, `Contemporary`, `Architectural`), and complementary gemstone colours (`Clear/Diamond`, `Pearl White`, `Blue`, `Emerald Green`, `Ruby Red`, `Neutral/Champagne`).
+                5. Keep terminology clear, concise, and helpful for jewellery coordination.
+                """;
+    }
+
+    private Map<String, Object> buildOutfitResponseSchema() {
+        Map<String, Object> stringArray = Map.of("type", "ARRAY", "items", Map.of("type", "STRING"));
+
+        Map<String, Object> properties = new LinkedHashMap<>();
+        properties.put("outfitType", Map.of("type", "STRING"));
+        properties.put("dominantColors", stringArray);
+        properties.put("secondaryColors", stringArray);
+        properties.put("overallAesthetic", Map.of("type", "STRING"));
+        properties.put("style", Map.of("type", "STRING"));
+        properties.put("pattern", Map.of("type", "STRING"));
+        properties.put("visibleEmbellishments", stringArray);
+        properties.put("formality", Map.of("type", "STRING"));
+        properties.put("suggestedOccasion", Map.of("type", "STRING"));
+        properties.put("recommendedJewelleryStyles", stringArray);
+        properties.put("recommendedMetalTones", stringArray);
+        properties.put("suitableFinishes", stringArray);
+        properties.put("suggestedGemstoneColors", stringArray);
+        properties.put("stylingSuggestions", stringArray);
+        properties.put("confidence", Map.of("type", "NUMBER"));
+        properties.put("uncertaintyNote", Map.of("type", "STRING"));
+
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "OBJECT");
+        schema.put("properties", properties);
+        schema.put("required", List.of(
+                "outfitType",
+                "dominantColors",
+                "secondaryColors",
+                "overallAesthetic",
+                "style",
+                "pattern",
+                "visibleEmbellishments",
+                "formality",
+                "suggestedOccasion",
+                "recommendedJewelleryStyles",
+                "recommendedMetalTones",
+                "suitableFinishes",
+                "suggestedGemstoneColors",
+                "stylingSuggestions",
+                "confidence"
+        ));
+        return schema;
+    }
+
+    StructuredOutfitRecognition parseOutfitRecognitionBody(String rawBody) {
+        if (rawBody == null || rawBody.isBlank()) return null;
+        try {
+            JsonNode root = jsonMapper.readTree(rawBody);
+            JsonNode candidates = root.get("candidates");
+            if (candidates == null || !candidates.isArray() || candidates.isEmpty()) {
+                return null;
+            }
+            JsonNode parts = candidates.get(0).path("content").path("parts");
+            if (!parts.isArray() || parts.isEmpty()) {
+                return null;
+            }
+
+            StringBuilder textBuilder = new StringBuilder();
+            for (JsonNode part : parts) {
+                if (part.has("text") && !part.get("text").isNull()) {
+                    textBuilder.append(part.get("text").asString(""));
+                }
+            }
+            String candidateText = stripCodeFences(textBuilder.toString().trim());
+            if (candidateText.isBlank()) return null;
+
+            JsonNode structured = tryParseJsonObject(candidateText);
+            if (structured == null) {
+                return null;
+            }
+
+            String outfitType = cleanField(structured.path("outfitType").asString(""), 140);
+            if (outfitType.isBlank()) {
+                return null;
+            }
+
+            List<String> dominantColors = readStringList(structured.get("dominantColors"), 6, 48);
+            List<String> secondaryColors = readStringList(structured.get("secondaryColors"), 6, 48);
+            String style = cleanField(structured.path("style").asString(""), 120);
+            String overallAesthetic = cleanField(structured.path("overallAesthetic").asString(""), 180);
+            if (overallAesthetic.isBlank()) {
+                overallAesthetic = style.isBlank() ? outfitType : style;
+            }
+            String pattern = cleanField(structured.path("pattern").asString(""), 100);
+            if (pattern.isBlank()) pattern = "Not distinctly visible";
+
+            List<String> visibleEmbellishments = readStringList(structured.get("visibleEmbellishments"), 8, 64);
+            String formality = cleanField(structured.path("formality").asString(""), 80);
+            if (formality.isBlank()) formality = "Smart Casual";
+
+            String suggestedOccasion = cleanField(structured.path("suggestedOccasion").asString(""), 100);
+            if (suggestedOccasion.isBlank()) suggestedOccasion = "Versatile wear";
+
+            List<String> recommendedJewelleryStyles = readStringList(structured.get("recommendedJewelleryStyles"), 8, 48);
+            List<String> recommendedMetalTones = readStringList(structured.get("recommendedMetalTones"), 6, 48);
+            List<String> suitableFinishes = readStringList(structured.get("suitableFinishes"), 6, 64);
+            List<String> suggestedGemstoneColors = readStringList(structured.get("suggestedGemstoneColors"), 6, 48);
+            List<String> stylingSuggestions = readStringList(structured.get("stylingSuggestions"), 6, 220);
+
+            if (dominantColors.isEmpty() && style.isBlank() && recommendedMetalTones.isEmpty()) {
+                return null;
+            }
+
+            double rawConfidence = structured.path("confidence").isNumber()
+                    ? structured.path("confidence").asDouble(0.75)
+                    : 0.75;
+            double confidence = Math.max(0.0, Math.min(1.0, Math.round(rawConfidence * 100.0) / 100.0));
+
+            String uncertaintyNote = cleanField(structured.path("uncertaintyNote").asString(""), 320);
+            if ("null".equalsIgnoreCase(uncertaintyNote) || uncertaintyNote.isBlank()) {
+                uncertaintyNote = confidence < 0.65
+                        ? "Some garment textures or lighting details in the photo are ambiguous; treat recommendations as adaptable styling options."
+                        : null;
+            }
+
+            return new StructuredOutfitRecognition(
+                    outfitType,
+                    dominantColors,
+                    secondaryColors,
+                    overallAesthetic,
+                    style.isBlank() ? overallAesthetic : style,
+                    pattern,
+                    visibleEmbellishments,
+                    formality,
+                    suggestedOccasion,
+                    recommendedJewelleryStyles,
+                    recommendedMetalTones,
+                    suitableFinishes,
+                    suggestedGemstoneColors,
+                    stylingSuggestions,
+                    confidence,
+                    uncertaintyNote
+            );
+        } catch (JacksonException ex) {
+            return null;
+        }
+    }
+
+    private List<String> readStringList(JsonNode node, int maxItems, int maxLen) {
+        if (node == null || !node.isArray()) return List.of();
+        List<String> out = new ArrayList<>();
+        for (JsonNode item : node) {
+            if (out.size() >= maxItems) break;
+            if (item == null || item.isNull()) continue;
+            String cleaned = cleanField(item.asString(""), maxLen);
+            if (!cleaned.isBlank() && !"none".equalsIgnoreCase(cleaned) && !"null".equalsIgnoreCase(cleaned)) {
+                boolean dup = out.stream().anyMatch(existing -> existing.equalsIgnoreCase(cleaned));
+                if (!dup) out.add(cleaned);
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private String cleanField(String val, int maxLen) {
+        if (val == null) return "";
+        String cleaned = val.trim().replaceAll("\\s+", " ");
+        return cleaned.length() <= maxLen ? cleaned : cleaned.substring(0, maxLen).trim();
     }
 
     private JsonNode tryParseJsonObject(String text) {

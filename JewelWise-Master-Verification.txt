@@ -1,0 +1,13 @@
+﻿[PASS] Frontend HTML : C:\Users\ASUS\Desktop\JewelWise-Final-Updated\JewelWise\JewelWise\frontend\index.html
+[PASS] Frontend JavaScript : C:\Users\ASUS\Desktop\JewelWise-Final-Updated\JewelWise\JewelWise\frontend\script.js
+[PASS] Frontend CSS : C:\Users\ASUS\Desktop\JewelWise-Final-Updated\JewelWise\JewelWise\frontend\style.css
+[PASS] Outfit Matcher frontend : Analysis endpoint reference
+[PASS] Backend packaged JAR : jewelwise-backend-0.0.1-SNAPSHOT.jar, 55.42 MB
+[FAIL] Java installed : java version "21.0.12.1" 2026-08-18 LTS
+[PASS] Maven executable : C:\Users\ASUS\Tools\apache-maven-3.10.3\bin\mvn.cmd
+[PASS] Outfit Matcher backend classes : 6 matching Java files
+[FAIL] Gemini API key environment variable : Present: False (value not displayed)
+[PASS] Flyway migration files : 3 migration files found
+[PASS] MySQL database connection : jewelwise	18
+[PASS] Outfit Matcher regression tests : C:\Users\ASUS\Desktop\JewelWise-Final-Updated\JewelWise\JewelWise\frontend\test\outfit-matcher.test.js
+[PASS] Backend Maven tests : Maven exit code: 0

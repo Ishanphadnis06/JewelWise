@@ -1,100 +1,206 @@
-name: JewelWise CI
+name: JewelWise CI Verification
 
 on:
   push:
-    branches: [main, master]
+    branches: [ main, master ]
   pull_request:
-    branches: [main, master]
+    branches: [ main, master ]
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
-  verify:
-    name: Backend, frontend and MySQL verification
+  backend-test-and-package:
+    name: Backend Java 21 Tests & Build
     runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: jewelwise
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=15
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 21
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
 
-      - name: Set up Node.js
+      - name: Run Maven unit & integration tests (H2)
+        run: mvn -f backend/pom.xml -B test
+
+      - name: Package Spring Boot JAR
+        run: mvn -f backend/pom.xml -B package -DskipTests
+
+  frontend-tests-and-lint:
+    name: Frontend JS Syntax, Tests & HTML Config Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '20'
 
-      - name: Wait for MySQL
-        env:
-          MYSQL_PWD: root
+      - name: Check JS syntax across frontend & tests
         run: |
-          for attempt in {1..30}; do
-            if mysqladmin ping -h 127.0.0.1 -uroot --silent; then
-              exit 0
+          for f in frontend/*.js frontend/test/*.js; do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+      - name: Run all frontend test suites
+        run: |
+          for t in frontend/test/*.test.js; do
+            echo "Running $t"
+            node "$t"
+          done
+
+      - name: Verify runtime config tags & zero inline styles in HTML
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          html_files = sorted(glob.glob("frontend/*.html"))
+          assert len(html_files) == 9, f"Expected 9 HTML files, found {len(html_files)}"
+          for p in html_files:
+              text = open(p, encoding="utf-8").read()
+              assert 'src="env-config.js"' in text, f"Missing env-config.js in {p}"
+              assert 'src="config.js"' in text, f"Missing config.js in {p}"
+              assert text.index('src="env-config.js"') < text.index('src="config.js"'), f"Wrong script order in {p}"
+              assert not re.search(r'\sstyle="', text, re.I), f"Inline style found in {p}"
+          print("Verified all", len(html_files), "HTML pages cleanly.")
+          PY
+
+  mysql-flyway-migration-validation:
+    name: MySQL 8 Flyway Clean & Pre-Existing DB Upgrade Validation
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_test_root_pw
+          MYSQL_DATABASE: jewelwise
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_test_root_pw"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Install MySQL client
+        run: sudo apt-get update && sudo apt-get install -y mysql-client
+
+      - name: Package backend JAR
+        run: mvn -f backend/pom.xml -B package -DskipTests
+
+      - name: Validate fresh database Flyway migrations (V1 -> V3) via live Spring Boot startup
+        env:
+          DB_URL: "jdbc:mysql://127.0.0.1:3306/jewelwise?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8"
+          DB_USERNAME: root
+          DB_PASSWORD: ci_test_root_pw
+          SPRING_DATASOURCE_URL: "jdbc:mysql://127.0.0.1:3306/jewelwise?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8"
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: ci_test_root_pw
+          SPRING_DATASOURCE_DRIVER_CLASS_NAME: "com.mysql.cj.jdbc.Driver"
+          FLYWAY_ENABLED: "true"
+          FLYWAY_BASELINE_ON_MIGRATE: "false"
+          SPRING_FLYWAY_ENABLED: "true"
+          SPRING_FLYWAY_BASELINE_ON_MIGRATE: "false"
+          APP_SCHEMA_VERIFY_ONLY: "true"
+          JEWELWISE_UPLOAD_DIR: "/tmp/jewelwise-ci-uploads"
+        run: |
+          java -jar backend/target/jewelwise-backend-*.jar --server.port=18080 >/tmp/boot-fresh.log 2>&1 &
+          APP_PID=$!
+          trap "kill $APP_PID >/dev/null 2>&1 || true" EXIT
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:18080/api/health | grep -q '"availableProducts":70'; then
+              echo "Fresh DB startup & Flyway V1-V3 passed!"
+              break
             fi
             sleep 2
+            if [ "$i" -eq 40 ]; then
+              cat /tmp/boot-fresh.log
+              exit 1
+            fi
           done
-          echo "MySQL did not become ready."
-          exit 1
+          mysql -h127.0.0.1 -uroot -pci_test_root_pw jewelwise -e \
+            "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;"
+          kill "$APP_PID"
+          wait "$APP_PID" || true
 
-      - name: Initialize clean MySQL schema and apply migrations
+      - name: Validate pre-existing database upgrade & baseline without data loss
         env:
-          MYSQL_PWD: root
+          DB_URL: "jdbc:mysql://127.0.0.1:3306/jewelwise_legacy?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8"
+          DB_USERNAME: root
+          DB_PASSWORD: ci_test_root_pw
+          SPRING_DATASOURCE_URL: "jdbc:mysql://127.0.0.1:3306/jewelwise_legacy?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8"
+          SPRING_DATASOURCE_USERNAME: root
+          SPRING_DATASOURCE_PASSWORD: ci_test_root_pw
+          SPRING_DATASOURCE_DRIVER_CLASS_NAME: "com.mysql.cj.jdbc.Driver"
+          FLYWAY_ENABLED: "true"
+          FLYWAY_BASELINE_ON_MIGRATE: "true"
+          FLYWAY_BASELINE_VERSION: "0"
+          SPRING_FLYWAY_ENABLED: "true"
+          SPRING_FLYWAY_BASELINE_ON_MIGRATE: "true"
+          SPRING_FLYWAY_BASELINE_VERSION: "0"
+          APP_SCHEMA_VERIFY_ONLY: "true"
+          JEWELWISE_UPLOAD_DIR: "/tmp/jewelwise-ci-uploads"
         run: |
-          mysql -h 127.0.0.1 -uroot < database/jewelwise_database_fixed.sql
-          mysql -h 127.0.0.1 -uroot jewelwise < database/migrations/batch1_extend_products.sql
-          mysql -h 127.0.0.1 -uroot jewelwise < database/migrations/batch2_accounts_admin_orders_notifications.sql
-          mysql -h 127.0.0.1 -uroot -N -e "SELECT CONCAT('products=', COUNT(*)) FROM jewelwise.products;"
-          mysql -h 127.0.0.1 -uroot -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='jewelwise' AND table_name IN ('users','user_sessions','notifications','order_status_history');" | grep -qx '4'
+          mysql -h127.0.0.1 -uroot -pci_test_root_pw -e "CREATE DATABASE jewelwise_legacy CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+          mysql -h127.0.0.1 -uroot -pci_test_root_pw jewelwise_legacy -e "SOURCE database/jewelwise_database_fixed.sql;"
+          mysql -h127.0.0.1 -uroot -pci_test_root_pw jewelwise_legacy -e "UPDATE products SET description = 'CUSTOM_ADMIN_EDIT' WHERE product_id = 'RIN-001';"
+          mysql -h127.0.0.1 -uroot -pci_test_root_pw jewelwise_legacy < database/migrations/verify_existing_db_before_flyway.sql
 
-      - name: Run backend Maven tests
-        working-directory: backend
-        run: mvn --batch-mode --no-transfer-progress test
-
-      - name: Run frontend test suites
-        run: |
-          set -e
-          for test_file in frontend/test/*.test.js; do
-            echo "Running $test_file"
-            node "$test_file"
+          java -jar backend/target/jewelwise-backend-*.jar --server.port=18081 >/tmp/boot-legacy.log 2>&1 &
+          APP_PID=$!
+          trap "kill $APP_PID >/dev/null 2>&1 || true" EXIT
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:18081/api/health | grep -q '"availableProducts":70'; then
+              echo "Legacy DB baseline & Flyway upgrade passed!"
+              break
+            fi
+            sleep 2
+            if [ "$i" -eq 40 ]; then
+              cat /tmp/boot-legacy.log
+              exit 1
+            fi
           done
+          DESC=$(mysql -h127.0.0.1 -uroot -pci_test_root_pw -N -s jewelwise_legacy -e "SELECT description FROM products WHERE product_id='RIN-001';")
+          test "$DESC" = "CUSTOM_ADMIN_EDIT"
+          kill "$APP_PID"
+          wait "$APP_PID" || true
 
-      - name: Validate JavaScript syntax
+  docker-and-config-validation:
+    name: Docker Build, Compose Config & Production Hygiene Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml syntax & interpolation
+        run: docker compose -f docker-compose.yml --env-file .env.example config >/dev/null
+
+      - name: Build backend Docker image
+        run: docker build -t jewelwise-backend:ci-check ./backend
+
+      - name: Build frontend Docker image
+        run: docker build -t jewelwise-frontend:ci-check ./frontend
+
+      - name: Check production configuration & secret hygiene
         run: |
-          set -e
-          find frontend -maxdepth 2 -type f -name '*.js' -print0 |
-            xargs -0 -r -n1 node --check
-
-      - name: Build backend package
-        working-directory: backend
-        run: mvn --batch-mode --no-transfer-progress -DskipTests package
-
-      - name: Upload backend build and test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: jewelwise-ci-results
-          path: |
-            backend/target/*.jar
-            backend/target/surefire-reports/
-          if-no-files-found: warn
+          test ! -f .env
+          test ! -f backend/src/main/resources/application.properties
+          ! grep -Fq 'APP_CORS_ALLOWED_ORIGINS="*"' .env.prod.example
+          grep -q 'spring-boot-starter-flyway' backend/pom.xml
+          grep -q 'flyway-mysql' backend/pom.xml
+          echo "Production config hygiene checks passed."

@@ -88,8 +88,11 @@
 
         let currentUser = null;
         let activeTab = "orders";
+        let cachedOrders = [];
         let cachedNotifications = [];
         let showUnreadOnly = false;
+        let selectedOrderId = null;
+        let orderDetailRequestSeq = 0;
 
         function setBanner(el, type, message) {
             if (!el) return;
@@ -123,7 +126,7 @@
         }
 
         function switchWorkspaceTab(tabName) {
-            activeTab = tabName;
+            activeTab = tabName || "orders";
             document.querySelectorAll("[data-acc-tab]").forEach(btn => {
                 const match = btn.getAttribute("data-acc-tab") === activeTab;
                 btn.classList.toggle("active", match);
@@ -137,6 +140,24 @@
             Object.keys(panels).forEach(k => {
                 if (panels[k]) panels[k].hidden = (k !== activeTab);
             });
+        }
+
+        function syncSelectedOrderCardHighlight() {
+            if (!ordersListEl || typeof ordersListEl.querySelectorAll !== "function") return;
+            ordersListEl.querySelectorAll(".account-order-card").forEach(card => {
+                const cardId = card.getAttribute("data-order-id");
+                const isSelected = Boolean(selectedOrderId && cardId === selectedOrderId);
+                card.classList.toggle("is-selected", isSelected);
+            });
+        }
+
+        function closeOrderDetail() {
+            orderDetailRequestSeq += 1;
+            selectedOrderId = null;
+            if (detailCardEl) detailCardEl.hidden = true;
+            if (detailTitleEl) detailTitleEl.textContent = "Order Details";
+            if (detailBodyEl) detailBodyEl.innerHTML = "";
+            syncSelectedOrderCardHighlight();
         }
 
         function populateProfileForm(user) {
@@ -160,7 +181,9 @@
 
         function renderOrders(orders) {
             if (!ordersListEl) return;
-            if (!Array.isArray(orders) || orders.length === 0) {
+            cachedOrders = Array.isArray(orders) ? orders : [];
+            if (cachedOrders.length === 0) {
+                closeOrderDetail();
                 ordersListEl.innerHTML = `
                     <div class="cart-empty-state">
                         <h3>No Orders Placed Yet</h3>
@@ -170,7 +193,10 @@
                 `;
                 return;
             }
-            ordersListEl.innerHTML = orders.map(order => {
+            if (selectedOrderId && !cachedOrders.some(o => o && o.orderId === selectedOrderId)) {
+                closeOrderDetail();
+            }
+            ordersListEl.innerHTML = cachedOrders.map(order => {
                 const items = Array.isArray(order.items) ? order.items : [];
                 const previewNames = items.slice(0, 3).map(it => `${it.productName} ×${it.quantity}`).join(", ");
                 const statusClass = order.orderStatus === "CANCELLED" || order.orderStatus === "PAYMENT_FAILED"
@@ -178,8 +204,9 @@
                     : order.orderStatus === "DELIVERED" || order.orderStatus === "CONFIRMED"
                         ? "is-success"
                         : "is-pending";
+                const isSelected = selectedOrderId === order.orderId;
                 return `
-                    <article class="account-order-card">
+                    <article class="account-order-card${isSelected ? " is-selected" : ""}" data-order-id="${u.escapeHtml(order.orderId)}">
                         <div class="account-order-top">
                             <div>
                                 <p class="account-order-id">${u.escapeHtml(order.orderId)}</p>
@@ -207,15 +234,27 @@
         }
 
         async function openOrderDetail(orderId) {
-            if (!detailCardEl || !detailBodyEl) return;
+            const cleanId = String(orderId || "").trim();
+            if (!cleanId || !detailCardEl || !detailBodyEl) return;
+
+            const requestSeq = ++orderDetailRequestSeq;
+            selectedOrderId = cleanId;
+            syncSelectedOrderCardHighlight();
+
             detailCardEl.hidden = false;
-            if (detailTitleEl) detailTitleEl.textContent = `Order ${orderId}`;
+            if (detailTitleEl) detailTitleEl.textContent = `Order ${cleanId}`;
             detailBodyEl.innerHTML = `<div class="jw-loading-card"><p>Loading order timeline...</p></div>`;
+
             try {
-                const order = await apiRequest(`/orders/my/${encodeURIComponent(orderId)}`);
+                const order = await apiRequest(`/orders/my/${encodeURIComponent(cleanId)}`);
+                if (requestSeq !== orderDetailRequestSeq || detailCardEl.hidden) {
+                    return;
+                }
+
                 const items = Array.isArray(order.items) ? order.items : [];
                 const timeline = Array.isArray(order.statusHistory) ? order.statusHistory : [];
 
+                if (detailTitleEl) detailTitleEl.textContent = `Order ${order.orderId || cleanId}`;
                 detailBodyEl.innerHTML = `
                     <div class="success-meta-grid">
                         <div class="success-meta-item"><span>Order Status</span><strong>${u.escapeHtml(order.orderStatus)}</strong></div>
@@ -228,7 +267,7 @@
                         ${items.map(item => `
                             <div class="success-order-item">
                                 <div class="success-item-media ${u.resolveProductImageUrl(item.imageUrl) ? "" : "shop-svg-wrap"}">
-                                    ${u.renderOrderItemMedia(item.imageUrl, item.productName, item.productName)}
+                                    ${u.renderOrderItemMedia(item.imageUrl, item.productName, item.category || item.productName, item.productId)}
                                 </div>
                                 <div class="success-item-info">
                                     <strong>${u.escapeHtml(item.productName)}</strong>
@@ -258,13 +297,16 @@
                                     </div>
                                 </li>
                             `).join("")
-                            : `<li class="timeline-item"><div class="timeline-content"><strong>${u.escapeHtml(order.orderStatus)}</strong><span>${u.escapeHtml(u.formatOrderTimestamp(order.createdAt))}</span></div></li>`}
+                            : `<li class="timeline-item"><div class="timeline-dot" aria-hidden="true"></div><div class="timeline-content"><strong>${u.escapeHtml(order.orderStatus)}</strong><span>${u.escapeHtml(u.formatOrderTimestamp(order.createdAt))}</span></div></li>`}
                     </ol>
                 `;
                 if (typeof detailCardEl.scrollIntoView === "function") {
                     detailCardEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
                 }
             } catch (error) {
+                if (requestSeq !== orderDetailRequestSeq || detailCardEl.hidden) {
+                    return;
+                }
                 detailBodyEl.innerHTML = `<p class="form-error-banner">${u.escapeHtml(u.toFriendlyApiError(error, "Unable to load order details."))}</p>`;
             }
         }
@@ -320,6 +362,10 @@
                 const orders = await apiRequest("/orders/my");
                 renderOrders(orders);
             } catch (error) {
+                if (error && (error.status === 401 || error.status === 403)) {
+                    enterSignedOutState();
+                    return;
+                }
                 ordersListEl.innerHTML = `<p class="form-error-banner">${u.escapeHtml(u.toFriendlyApiError(error, "Unable to load your orders."))}</p>`;
             }
         }
@@ -332,6 +378,10 @@
                 renderNotifications();
                 await u.initAccountNavStatus();
             } catch (error) {
+                if (error && (error.status === 401 || error.status === 403)) {
+                    enterSignedOutState();
+                    return;
+                }
                 notifsListEl.innerHTML = `<p class="form-error-banner">${u.escapeHtml(u.toFriendlyApiError(error, "Unable to load notifications."))}</p>`;
             }
         }
@@ -340,6 +390,16 @@
             currentUser = user;
             authSection.hidden = true;
             workspace.hidden = false;
+
+            if (loginForm) loginForm.reset();
+            if (registerForm) registerForm.reset();
+            setBanner(loginErrorEl, null, "");
+            setBanner(registerErrorEl, null, "");
+            setBanner(profileBanner, null, "");
+            setBanner(passwordBanner, null, "");
+
+            closeOrderDetail();
+
             if (welcomeHeading) welcomeHeading.textContent = `Welcome back, ${user.fullName}`;
             if (emailLabel) emailLabel.textContent = `${user.email}${user.phone ? ` • ${user.phone}` : ""}`;
             if (roleBadge) roleBadge.textContent = user.role === "ADMIN" ? "ADMINISTRATOR ACCOUNT" : "CUSTOMER ACCOUNT";
@@ -353,9 +413,34 @@
 
         function enterSignedOutState() {
             currentUser = null;
+            cachedOrders = [];
+            cachedNotifications = [];
+            showUnreadOnly = false;
             workspace.hidden = true;
             authSection.hidden = false;
-            if (detailCardEl) detailCardEl.hidden = true;
+            switchAuthMode("login");
+            switchWorkspaceTab("orders");
+            closeOrderDetail();
+
+            if (loginForm) loginForm.reset();
+            if (registerForm) registerForm.reset();
+            if (profileForm) profileForm.reset();
+            if (passwordForm) passwordForm.reset();
+            setBanner(loginErrorEl, null, "");
+            setBanner(registerErrorEl, null, "");
+            setBanner(profileBanner, null, "");
+            setBanner(passwordBanner, null, "");
+
+            if (welcomeHeading) welcomeHeading.textContent = "Welcome";
+            if (emailLabel) emailLabel.textContent = "—";
+            if (adminPortalBtn) adminPortalBtn.hidden = true;
+            if (notifTabCountEl) {
+                notifTabCountEl.textContent = "0";
+                notifTabCountEl.hidden = true;
+            }
+            if (ordersListEl) ordersListEl.innerHTML = "";
+            if (notifsListEl) notifsListEl.innerHTML = "";
+
             u.initAccountNavStatus();
         }
 
@@ -364,8 +449,16 @@
             try {
                 const me = await apiRequest("/auth/me");
                 if (me && me.authenticated && me.user) {
-                    const prof = await apiRequest("/account/profile").catch(() => me.user);
-                    enterSignedInState(prof || me.user);
+                    let profileUser = me.user;
+                    try {
+                        profileUser = await apiRequest("/account/profile");
+                    } catch (profileErr) {
+                        if (profileErr && (profileErr.status === 401 || profileErr.status === 403)) {
+                            enterSignedOutState();
+                            return;
+                        }
+                    }
+                    enterSignedInState(profileUser || me.user);
                 } else {
                     enterSignedOutState();
                 }
@@ -386,6 +479,7 @@
             loginForm.addEventListener("submit", async event => {
                 event.preventDefault();
                 setBanner(loginErrorEl, null, "");
+                setBanner(globalBanner, null, "");
                 const email = (document.getElementById("loginEmail")?.value || "").trim();
                 const password = document.getElementById("loginPassword")?.value || "";
                 if (!email || !password) {
@@ -413,6 +507,7 @@
             registerForm.addEventListener("submit", async event => {
                 event.preventDefault();
                 setBanner(registerErrorEl, null, "");
+                setBanner(globalBanner, null, "");
                 const fullName = (document.getElementById("regFullName")?.value || "").trim();
                 const email = (document.getElementById("regEmail")?.value || "").trim();
                 const phone = (document.getElementById("regPhone")?.value || "").trim();
@@ -465,7 +560,7 @@
         }
 
         if (refreshOrdersBtn) refreshOrdersBtn.addEventListener("click", loadMyOrders);
-        if (closeDetailBtn) closeDetailBtn.addEventListener("click", () => { if (detailCardEl) detailCardEl.hidden = true; });
+        if (closeDetailBtn) closeDetailBtn.addEventListener("click", closeOrderDetail);
 
         if (ordersListEl) {
             ordersListEl.addEventListener("click", event => {
@@ -575,6 +670,9 @@
                 }
             });
         }
+
+        switchAuthMode("login");
+        closeOrderDetail();
 
         const urlTab = new URLSearchParams(window.location.search).get("tab");
         if (urlTab === "notifications" || urlTab === "profile" || urlTab === "orders") {

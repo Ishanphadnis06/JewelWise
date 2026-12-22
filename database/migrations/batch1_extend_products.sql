@@ -34,7 +34,7 @@ CALL sp_jewelwise_add_column_if_missing('products', 'dimensions', 'VARCHAR(255) 
 CALL sp_jewelwise_add_column_if_missing('products', 'weight', 'VARCHAR(80) NULL AFTER dimensions');
 CALL sp_jewelwise_add_column_if_missing('products', 'style_characteristics', 'VARCHAR(255) NULL AFTER weight');
 CALL sp_jewelwise_add_column_if_missing('products', 'care_instructions', 'TEXT NULL AFTER style_characteristics');
-CALL sp_jewelwise_add_column_if_missing('products', 'collection_tag', "VARCHAR(32) NOT NULL DEFAULT 'BEST_SELLER' AFTER care_instructions");
+CALL sp_jewelwise_add_column_if_missing('products', 'collection_tag', 'VARCHAR(32) NOT NULL DEFAULT ''BEST_SELLER'' AFTER care_instructions');
 CALL sp_jewelwise_add_column_if_missing('products', 'illustrative_specification', 'BOOLEAN NOT NULL DEFAULT TRUE AFTER collection_tag');
 
 DROP PROCEDURE IF EXISTS sp_jewelwise_add_column_if_missing;

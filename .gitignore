@@ -11,8 +11,10 @@ backend/target/
 .DS_Store
 Thumbs.db
 *.log
+.runtime-logs/
 .env*
 !.env.example
+!.env.prod.example
 application.properties
 application-local.properties
 application-*.properties
@@ -31,4 +33,6 @@ backups/
 JewelWise-Phase1-Transfer/
 *.zip
 !public/exports/JewelWise-Final-Integrated.zip
+!public/exports/JewelWise-Deployment-Ready.zip
+!public/exports/JewelWise-Deployment-Ready-Final.zip
 

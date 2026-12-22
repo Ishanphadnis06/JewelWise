@@ -37,8 +37,17 @@ const assert = require('assert');
     const openBraces = (styleCss.match(/\{/g) || []).length;
     const closeBraces = (styleCss.match(/\}/g) || []).length;
     check(openBraces === closeBraces && openBraces > 500, `style.css braces must balance (${openBraces} === ${closeBraces})`);
-    for (const selector of ['.nav-account-link', '.nav-notif-badge', '.stock-badge.is-out', '.account-order-card', '.admin-kpi-grid', '.admin-table']) {
+    for (const selector of [
+        '[hidden]', '.account-auth-shell[hidden]', '.account-order-detail-card[hidden]',
+        '.nav-account-link', '.nav-notif-badge', '.stock-badge.is-out',
+        '.account-order-card', '.account-form-row-2', '.account-profile-card', '.account-password-card',
+        '.admin-kpi-grid', '.admin-table'
+    ]) {
         check(styleCss.includes(selector), `style.css must include ${selector}`);
+    }
+    check(/<div id="myOrderDetailCard" class="account-order-detail-card" hidden>/i.test(accountHtml), 'account.html #myOrderDetailCard must start hidden');
+    for (const fieldId of ['profFullName', 'profPhone', 'profAddress', 'profCity', 'profState', 'profPincode', 'profMaterial', 'profCategory', 'profOutfit', 'profType', 'profBudget', 'saveProfileBtn', 'currentPasswordInput', 'newPasswordInput', 'changePasswordBtn']) {
+        check(accountHtml.includes(`id="${fieldId}"`), `account.html must include #${fieldId}`);
     }
 
     // 2. Test catalogue-api.js stockQuantity mapping & /api/products/images resolution
@@ -59,6 +68,10 @@ const assert = require('assert');
         check(
             api.resolveImageUrl('/api/products/images/abc-123.jpg') === 'http://localhost:8080/api/products/images/abc-123.jpg',
             'Prefixes API origin onto backend-uploaded product images'
+        );
+        check(
+            api.resolveImageUrl('http://127.0.0.1:8080/api/products/images/abc-123.jpg') === 'http://localhost:8080/api/products/images/abc-123.jpg',
+            'Normalizes uploaded image origin across 127.0.0.1 and localhost'
         );
 
         const mappedInStock = api.toProduct({
@@ -86,7 +99,7 @@ const assert = require('assert');
         check(mappedOutStock.stockQuantity === 0 && mappedOutStock.inStock === false, 'Maps stockQuantity=0 as inStock=false');
     }
 
-    // 3. Test account.js unauthenticated/authenticated workspace flow in VM
+    // 3. Test account.js unauthenticated/authenticated workspace flow, auth exclusivity & order detail drawer in VM
     {
         const docListeners = {};
         const byId = {};
@@ -121,8 +134,9 @@ const assert = require('assert');
                     ev.preventDefault = ev.preventDefault || (() => {});
                     return Promise.all((listeners[t] || []).map(fn => fn.call(el, ev)));
                 },
+                querySelectorAll() { return []; },
                 closest() { return null; },
-                reset() {}
+                reset() { el.value = ''; }
             };
             byId[id] = el;
             return el;
@@ -143,6 +157,7 @@ const assert = require('assert');
 
         const apiCalls = [];
         let signedInUser = null;
+        let slowFirstOrderDetail = false;
 
         async function mockFetch(url, opts = {}) {
             apiCalls.push({ url, opts });
@@ -157,6 +172,10 @@ const assert = require('assert');
                 signedInUser = { userId: 1, fullName: 'Ananya Rao', email: 'ananya@example.com', phone: '9876543210', role: 'CUSTOMER' };
                 return { ok: true, status: 200, json: async () => ({ authenticated: true, user: signedInUser }) };
             }
+            if (url.endsWith('/api/auth/logout')) {
+                signedInUser = null;
+                return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+            }
             if (url.endsWith('/api/account/profile')) {
                 return { ok: true, status: 200, json: async () => signedInUser };
             }
@@ -164,15 +183,74 @@ const assert = require('assert');
                 return {
                     ok: true,
                     status: 200,
-                    json: async () => ([{
+                    json: async () => ([
+                        {
+                            orderId: 'JW-20261215-TEST01',
+                            createdAt: '2026-12-15T10:00:00Z',
+                            orderStatus: 'SHIPPED',
+                            paymentStatus: 'SUCCESS',
+                            totalAmount: 2500,
+                            trackingNote: 'In transit <script>xss</script>',
+                            items: [{ productId: 'EAR-001', productName: 'Silver Leaf Studs', quantity: 1 }]
+                        },
+                        {
+                            orderId: 'JW-20261216-TEST02',
+                            createdAt: '2026-12-16T12:00:00Z',
+                            orderStatus: 'CONFIRMED',
+                            paymentStatus: 'SUCCESS',
+                            totalAmount: 11740,
+                            items: [{ productId: 'RIN-001', productName: 'Shamsi Diamond Ring', quantity: 1 }]
+                        }
+                    ])
+                };
+            }
+            if (url.endsWith('/api/orders/my/JW-20261215-TEST01')) {
+                if (slowFirstOrderDetail) {
+                    await new Promise(r => setTimeout(r, 45));
+                }
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
                         orderId: 'JW-20261215-TEST01',
                         createdAt: '2026-12-15T10:00:00Z',
                         orderStatus: 'SHIPPED',
+                        paymentMethod: 'SIMULATED_UPI',
                         paymentStatus: 'SUCCESS',
                         totalAmount: 2500,
-                        trackingNote: 'In transit <script>xss</script>',
-                        items: [{ productName: 'Silver Leaf Studs', quantity: 1 }]
-                    }])
+                        customerName: 'Ananya Rao',
+                        deliveryAddress: '12 MG Road',
+                        city: 'Pune',
+                        state: 'Maharashtra',
+                        pincode: '411001',
+                        phone: '9876543210',
+                        email: 'ananya@example.com',
+                        items: [{ productId: 'EAR-001', productName: 'Silver Leaf Studs', quantity: 1, unitPrice: 2500, lineTotal: 2500 }],
+                        statusHistory: [{ status: 'SHIPPED', createdAt: '2026-12-15T10:00:00Z', updatedBy: 'admin' }]
+                    })
+                };
+            }
+            if (url.endsWith('/api/orders/my/JW-20261216-TEST02')) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        orderId: 'JW-20261216-TEST02',
+                        createdAt: '2026-12-16T12:00:00Z',
+                        orderStatus: 'CONFIRMED',
+                        paymentMethod: 'SIMULATED_CARD',
+                        paymentStatus: 'SUCCESS',
+                        totalAmount: 11740,
+                        customerName: 'Ananya Rao',
+                        deliveryAddress: '12 MG Road',
+                        city: 'Pune',
+                        state: 'Maharashtra',
+                        pincode: '411001',
+                        phone: '9876543210',
+                        email: 'ananya@example.com',
+                        items: [{ productId: 'RIN-001', productName: 'Shamsi Diamond Ring', quantity: 1, unitPrice: 11740, lineTotal: 11740 }],
+                        statusHistory: [{ status: 'CONFIRMED', createdAt: '2026-12-16T12:00:00Z' }]
+                    })
                 };
             }
             if (url.endsWith('/api/notifications')) {
@@ -237,17 +315,51 @@ const assert = require('assert');
         await new Promise(r => setTimeout(r, 30));
 
         check(byId.accountAuthSection.hidden === false && byId.accountWorkspace.hidden === true, 'Shows login card when unauthenticated');
+        check(byId.accountLoginForm.hidden === false && byId.accountRegisterForm.hidden === true, 'Shows only Sign In form initially without Register form stacked');
+        check(byId.myOrderDetailCard.hidden === true && byId.myOrderDetailBody.innerHTML === '', 'Order detail card starts hidden and empty');
+
+        await byId.authTabRegister.dispatchEvent('click');
+        check(byId.accountLoginForm.hidden === true && byId.accountRegisterForm.hidden === false, 'Register tab toggles Sign In off and Register on');
+        await byId.authTabSignIn.dispatchEvent('click');
+        check(byId.accountLoginForm.hidden === false && byId.accountRegisterForm.hidden === true, 'Sign In tab toggles Register off and Sign In on');
 
         byId.loginEmail.value = 'ananya@example.com';
         byId.loginPassword.value = 'StrongPassword#1';
         await byId.accountLoginForm.dispatchEvent('submit');
         await new Promise(r => setTimeout(r, 30));
 
-        check(byId.accountAuthSection.hidden === true && byId.accountWorkspace.hidden === false, 'Switches to workspace upon login');
+        check(byId.accountAuthSection.hidden === true && byId.accountWorkspace.hidden === false, 'Hides auth forms and shows workspace upon login');
         check(byId.accountWelcomeHeading.textContent.includes('Ananya Rao'), 'Displays authenticated customer name');
         check(byId.myOrdersList.innerHTML.includes('JW-20261215-TEST01'), 'Renders customer order history');
         check(!byId.myOrdersList.innerHTML.includes('<script>xss</script>'), 'Escapes XSS in tracking notes');
         check(byId.myNotificationsList.innerHTML.includes('Order Shipped'), 'Renders persistent notification inbox');
+        check(byId.myOrderDetailCard.hidden === true && byId.myOrderDetailBody.innerHTML === '', 'Order detail drawer stays hidden after login until an order is selected');
+
+        // Async race test: open slow Order 1, immediately switch to fast Order 2 -> Order 2 wins and Order 1 does not overwrite
+        slowFirstOrderDetail = true;
+        const clickOrder = (oid) => byId.myOrdersList.dispatchEvent('click', {
+            target: { closest: (sel) => sel === '[data-view-order]' ? { getAttribute: () => oid } : null }
+        });
+        const p1 = clickOrder('JW-20261215-TEST01');
+        const p2 = clickOrder('JW-20261216-TEST02');
+        await Promise.all([p1, p2]);
+        await new Promise(r => setTimeout(r, 65));
+        check(byId.myOrderDetailCard.hidden === false && byId.detailOrderTitle.textContent.includes('JW-20261216-TEST02'), 'Switching orders displays latest clicked order');
+        check(byId.myOrderDetailBody.innerHTML.includes('Shamsi Diamond Ring') && !byId.myOrderDetailBody.innerHTML.includes('Silver Leaf Studs'), 'Slow earlier order fetch does not overwrite current order details');
+
+        // Close Details button hides and clears drawer, then Reopen works cleanly
+        await byId.closeOrderDetailBtn.dispatchEvent('click');
+        check(byId.myOrderDetailCard.hidden === true && byId.myOrderDetailBody.innerHTML === '', 'Close Details hides #myOrderDetailCard and clears body');
+        slowFirstOrderDetail = false;
+        await clickOrder('JW-20261215-TEST01');
+        await new Promise(r => setTimeout(r, 30));
+        check(byId.myOrderDetailCard.hidden === false && byId.myOrderDetailBody.innerHTML.includes('Silver Leaf Studs'), 'Reopening an order after Close Details renders cleanly');
+
+        // Logout restores auth exclusivity and hides workspace + order drawer
+        await byId.accountLogoutBtn.dispatchEvent('click');
+        await new Promise(r => setTimeout(r, 20));
+        check(byId.accountWorkspace.hidden === true && byId.accountAuthSection.hidden === false, 'Sign Out hides workspace and restores auth forms');
+        check(byId.myOrderDetailCard.hidden === true && byId.myOrderDetailBody.innerHTML === '', 'Sign Out hides and clears order detail drawer');
 
         const loginCall = apiCalls.find(c => c.url.endsWith('/api/auth/login'));
         check(loginCall && loginCall.opts.credentials === 'include' && loginCall.opts.headers['X-Requested-With'] === 'XMLHttpRequest',

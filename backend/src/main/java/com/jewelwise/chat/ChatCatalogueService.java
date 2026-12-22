@@ -1164,7 +1164,7 @@ public class ChatCatalogueService {
         };
     }
 
-    private boolean hasBaseMaterial(ProductResponse p, String material) {
+    public boolean hasBaseMaterial(ProductResponse p, String material) {
         return p.materials() != null && p.materials().stream().anyMatch(m -> m.equalsIgnoreCase(material));
     }
 
@@ -1240,7 +1240,7 @@ public class ChatCatalogueService {
             sb.append("- Pages: index.html (Home), shop.html (Live Catalogue + Filters), recommend.html (Find Jewellery Preference Finder), account.html (Customer Sign-In, Profile Preferences, Order History & Status Timeline, Notifications), admin.html (Admin Product/Inventory, Order & Customer Management), about.html (About), cart.html (Cart), checkout.html (Simulated Checkout), success.html (Order Confirmation).\n");
             sb.append("- Shop Filters (shop.html): keyword/ID search (#shopSearchInput), Material dropdown, Max Budget dropdown (Under INR 1,500 to 50,000), Sort By (Featured, Price Asc/Desc, Name A-Z), Shop For audience pills (All/Women/Men/Unisex), Category tabs, Reset All Filters.\n");
             sb.append("- Preference Finder (recommend.html): 5 optional fields — Maximum Budget in INR (30%), Category (25%, 50% compatible credit for Rings<->Bands and Necklaces<->Chains<->Pendants), Material (20%), Outfit (15%), Usage Type (10%).\n");
-            sb.append("- Recommendation Tiers & Troubleshooting: Exact Match (100%), Close Match (70-99%), Alternative (<70% always visible with Satisfied/Partial/Unsatisfied breakdowns). Reset to Any clears fields; offline fallback uses built-in sample data if /api/products is unreachable. AI Outfit Matcher previews uploaded outfit images in-browser.\n");
+            sb.append("- Recommendation Tiers & Troubleshooting: Exact Match (100%), Close Match (70-99%), Alternative (<70% always visible with Satisfied/Partial/Unsatisfied breakdowns). Reset to Any clears fields; offline fallback uses built-in sample data if /api/products is unreachable. AI Outfit Matcher analyses uploaded outfit photos via multimodal Gemini AI and matches them against in-stock JewelWise pieces with explanations and trade-offs.\n");
             sb.append("- Chatbot Personalization & Fallback: Signed-in customers receive recommendations tailored to saved profile preferences and confirmed purchase history using live MySQL products. If Gemini is unavailable or times out (28s backend / 35s client), Catalogue Mode answers deterministically.\n\n");
         }
 
@@ -1330,7 +1330,7 @@ public class ChatCatalogueService {
         return p.category() + " for " + p.audience() + " • " + materialNote + " • Priced at ₹" + formatInr(p.price());
     }
 
-    private boolean isCompatibleCategory(String target, String candidate) {
+    public boolean isCompatibleCategory(String target, String candidate) {
         String a = target.toLowerCase(Locale.ROOT);
         String b = candidate.toLowerCase(Locale.ROOT);
         if ((a.equals("rings") && b.equals("bands")) || (a.equals("bands") && b.equals("rings"))) return true;
@@ -1338,7 +1338,7 @@ public class ChatCatalogueService {
         return neckwear.contains(a) && neckwear.contains(b);
     }
 
-    private double calculateTypeSatisfaction(String targetType, List<String> productTypes) {
+    public double calculateTypeSatisfaction(String targetType, List<String> productTypes) {
         if (productTypes == null || productTypes.isEmpty()) return 0.0;
         for (String t : productTypes) {
             if (t.equalsIgnoreCase(targetType)) return 1.0;

@@ -183,42 +183,60 @@
                 <!-- Tab 3: Profile, Preferences & Password -->
                 <div id="accProfilePanel" class="account-tab-panel" hidden>
                     <div class="account-profile-grid">
-                        <form id="accountProfileForm" class="account-card-form" novalidate>
-                            <h3>Profile, Delivery &amp; Jewellery Preferences</h3>
-                            <p class="account-form-hint">Your jewellery preferences personalize JewelWise AI replies, and saved delivery fields pre-fill checkout.</p>
+                        <form id="accountProfileForm" class="account-card-form account-profile-card" novalidate>
+                            <div class="account-form-header">
+                                <p class="eyebrow">CUSTOMER DETAILS &amp; STYLING</p>
+                                <h3>Profile, Delivery &amp; Jewellery Preferences</h3>
+                                <p class="account-form-hint">Saved delivery details pre-fill checkout automatically, while jewellery preferences personalize JewelWise AI recommendations.</p>
+                            </div>
 
-                            <div class="checkout-field-row">
+                            <div class="account-form-section-label">Personal &amp; Delivery Information</div>
+
+                            <!-- Row 1: Full Name + Mobile Number -->
+                            <div class="account-form-row-2">
                                 <div class="form-field">
                                     <label for="profFullName">Full Name</label>
-                                    <input type="text" id="profFullName" required minlength="2" maxlength="120">
+                                    <input type="text" id="profFullName" required minlength="2" maxlength="120" placeholder="Your full name">
                                 </div>
                                 <div class="form-field">
-                                    <label for="profPhone">10-Digit Mobile</label>
-                                    <input type="tel" id="profPhone" maxlength="10" placeholder="9876543210">
+                                    <label for="profPhone">Mobile Number</label>
+                                    <input type="tel" id="profPhone" maxlength="10" placeholder="10-digit mobile (e.g. 9876543210)">
                                 </div>
                             </div>
 
-                            <div class="form-field">
-                                <label for="profAddress">Default Street Address</label>
-                                <textarea id="profAddress" rows="2" maxlength="500" placeholder="House / Flat, Street, Landmark"></textarea>
+                            <!-- Row 2: Default Street Address (full width) -->
+                            <div class="account-form-row-1">
+                                <div class="form-field">
+                                    <label for="profAddress">Default Street Address</label>
+                                    <textarea id="profAddress" rows="3" maxlength="500" placeholder="House / Flat number, Building, Street, and Landmark"></textarea>
+                                </div>
                             </div>
 
-                            <div class="checkout-field-row-three">
+                            <!-- Row 3: City + State -->
+                            <div class="account-form-row-2">
                                 <div class="form-field">
                                     <label for="profCity">City</label>
-                                    <input type="text" id="profCity" maxlength="80">
+                                    <input type="text" id="profCity" maxlength="80" placeholder="e.g. Mumbai">
                                 </div>
                                 <div class="form-field">
                                     <label for="profState">State</label>
-                                    <input type="text" id="profState" maxlength="80">
-                                </div>
-                                <div class="form-field">
-                                    <label for="profPincode">PIN Code</label>
-                                    <input type="text" id="profPincode" maxlength="6" placeholder="6 digits">
+                                    <input type="text" id="profState" maxlength="80" placeholder="e.g. Maharashtra">
                                 </div>
                             </div>
 
-                            <div class="checkout-field-row">
+                            <!-- Row 4: PIN Code -->
+                            <div class="account-form-row-2">
+                                <div class="form-field">
+                                    <label for="profPincode">PIN Code</label>
+                                    <input type="text" id="profPincode" maxlength="6" placeholder="6-digit PIN code">
+                                </div>
+                            </div>
+
+                            <div class="account-form-divider" aria-hidden="true"></div>
+                            <div class="account-form-section-label">Saved Jewellery &amp; AI Preferences</div>
+
+                            <!-- Row 5: Preferred Material + Preferred Category -->
+                            <div class="account-form-row-2">
                                 <div class="form-field">
                                     <label for="profMaterial">Preferred Material</label>
                                     <select id="profMaterial">
@@ -245,7 +263,8 @@
                                 </div>
                             </div>
 
-                            <div class="checkout-field-row-three">
+                            <!-- Row 6: Preferred Outfit + Preferred Occasion -->
+                            <div class="account-form-row-2">
                                 <div class="form-field">
                                     <label for="profOutfit">Preferred Outfit</label>
                                     <select id="profOutfit">
@@ -265,34 +284,42 @@
                                         <option value="Partywear">Partywear</option>
                                     </select>
                                 </div>
+                            </div>
+
+                            <!-- Row 7: Target Budget -->
+                            <div class="account-form-row-2">
                                 <div class="form-field">
                                     <label for="profBudget">Target Budget (INR)</label>
                                     <input type="number" id="profBudget" min="0" step="100" placeholder="e.g. 5000">
+                                    <span class="account-field-note">Used to tailor JewelWise AI recommendations to your price range.</span>
                                 </div>
                             </div>
 
                             <div id="profileStatusBanner" class="jw-status-banner" role="status" hidden></div>
 
-                            <button type="submit" id="saveProfileBtn" class="primary-button">Save Profile &amp; Preferences</button>
+                            <button type="submit" id="saveProfileBtn" class="primary-button account-submit-full">Save Profile &amp; Preferences</button>
                         </form>
 
-                        <form id="accountPasswordForm" class="account-card-form" novalidate>
-                            <h3>Change Password</h3>
-                            <p class="account-form-hint">Choose a strong password of at least 8 characters.</p>
-
-                            <div class="form-field">
-                                <label for="currentPasswordInput">Current Password</label>
-                                <input type="password" id="currentPasswordInput" required autocomplete="current-password">
+                        <form id="accountPasswordForm" class="account-card-form account-password-card" novalidate>
+                            <div class="account-form-header">
+                                <p class="eyebrow">ACCOUNT SECURITY</p>
+                                <h3>Change Password</h3>
+                                <p class="account-form-hint">Choose a strong password of at least 8 characters to keep your account protected.</p>
                             </div>
 
                             <div class="form-field">
-                                <label for="newPasswordInput">New Password (min 8 chars)</label>
-                                <input type="password" id="newPasswordInput" required minlength="8" maxlength="128" autocomplete="new-password">
+                                <label for="currentPasswordInput">Current Password</label>
+                                <input type="password" id="currentPasswordInput" required placeholder="Enter current password" autocomplete="current-password">
+                            </div>
+
+                            <div class="form-field">
+                                <label for="newPasswordInput">New Password</label>
+                                <input type="password" id="newPasswordInput" required minlength="8" maxlength="128" placeholder="Minimum 8 characters" autocomplete="new-password">
                             </div>
 
                             <div id="passwordStatusBanner" class="jw-status-banner" role="status" hidden></div>
 
-                            <button type="submit" id="changePasswordBtn" class="secondary-button">Update Password</button>
+                            <button type="submit" id="changePasswordBtn" class="secondary-button account-submit-full">Update Password</button>
                         </form>
                     </div>
                 </div>
@@ -318,6 +345,7 @@
         <p>&copy; 2026 JewelWise. All rights reserved.</p>
     </footer>
 
+    <script src="env-config.js"></script>
     <script src="config.js"></script>
     <script src="catalogue-api.js"></script>
     <script src="script.js"></script>

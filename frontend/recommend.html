@@ -172,43 +172,122 @@
 
         <!-- AI Outfit Matcher -->
         <section class="ai-matcher" aria-labelledby="aiMatcherTitle">
-            <p class="eyebrow">OUTFIT STYLING PREVIEW</p>
-            <h2 id="aiMatcherTitle">AI Outfit Matcher</h2>
-
-            <p>Upload your outfit photo and discover jewellery that matches your style.</p>
-
-            <div class="upload-options">
-
-                <label for="cameraInput">
-                    <span class="upload-option-label">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
-                            <circle cx="12" cy="13" r="4"></circle>
-                        </svg>
-                        Take Outfit Photo
-                    </span>
-                    <input type="file" id="cameraInput" accept="image/*" capture="environment">
-                </label>
-
-                <label for="galleryInput">
-                    <span class="upload-option-label">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                            <polyline points="21 15 16 10 5 21"></polyline>
-                        </svg>
-                        Upload From Gallery
-                    </span>
-                    <input type="file" id="galleryInput" accept="image/*">
-                </label>
-
+            <div class="ai-matcher-header">
+                <p class="eyebrow">MULTIMODAL GEMINI STYLING ANALYSIS</p>
+                <h2 id="aiMatcherTitle">AI Outfit Matcher</h2>
+                <p class="ai-matcher-subtitle">
+                    Upload or capture an outfit photo. JewelWise analyses your visible outfit colours, fabric patterns, embellishments, and formality with Gemini AI and matches real in-stock pieces from our catalogue.
+                </p>
             </div>
 
-            <img id="previewImage" alt="Uploaded outfit preview">
+            <div id="outfitDropZone" class="outfit-drop-zone" role="region" aria-label="Outfit photo upload area">
+                <div class="upload-options">
+                    <label for="cameraInput">
+                        <span class="upload-option-label">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                                <circle cx="12" cy="13" r="4"></circle>
+                            </svg>
+                            Take Outfit Photo
+                        </span>
+                        <input type="file" id="cameraInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" capture="environment">
+                    </label>
 
-            <button type="button" id="analyzeOutfitBtn" disabled>
-                Analyse My Outfit
-            </button>
+                    <label for="galleryInput">
+                        <span class="upload-option-label">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                <polyline points="21 15 16 10 5 21"></polyline>
+                            </svg>
+                            Upload From Gallery
+                        </span>
+                        <input type="file" id="galleryInput" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp">
+                    </label>
+                </div>
+
+                <p class="outfit-drop-hint">Or drag and drop a JPG, PNG, or WEBP outfit photo here (max 5 MB). Uploaded photos are analysed in memory only.</p>
+
+                <div id="outfitPreviewContainer" class="outfit-preview-wrap" hidden>
+                    <img id="previewImage" alt="Uploaded outfit preview">
+                    <div class="outfit-preview-footer">
+                        <p id="outfitFileMeta" class="outfit-file-meta"></p>
+                        <div class="outfit-preview-actions">
+                            <button type="button" id="replaceOutfitBtn" class="secondary-button outfit-mini-btn">Replace Image</button>
+                            <button type="button" id="removeOutfitBtn" class="secondary-button outfit-mini-btn is-danger">Remove Image</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="outfit-prefs-grid" aria-label="Optional styling preferences for outfit analysis">
+                <div class="form-field">
+                    <label for="outfitBudget">Max Budget INR (Optional)</label>
+                    <input type="number" id="outfitBudget" min="1" step="500" placeholder="e.g. 15000 (optional)">
+                </div>
+
+                <div class="form-field">
+                    <label for="outfitPreferredCategory">Preferred Category</label>
+                    <select id="outfitPreferredCategory">
+                        <option value="any">Any Category</option>
+                        <option value="Rings">Rings</option>
+                        <option value="Bands">Bands</option>
+                        <option value="Necklaces">Necklaces</option>
+                        <option value="Earrings">Earrings</option>
+                        <option value="Bracelets">Bracelets</option>
+                        <option value="Chains">Chains</option>
+                        <option value="Pendants">Pendants</option>
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="outfitPreferredMaterial">Preferred Material</label>
+                    <select id="outfitPreferredMaterial">
+                        <option value="any">Any Material</option>
+                        <option value="Gold">Gold</option>
+                        <option value="Silver">Silver</option>
+                        <option value="Platinum">Platinum</option>
+                        <option value="Pearl">Pearl</option>
+                        <option value="Diamond/Stones">Diamond / Stones</option>
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="outfitPreferredOccasion">Occasion / Styling Focus</label>
+                    <select id="outfitPreferredOccasion">
+                        <option value="any">Auto-detect from Outfit</option>
+                        <option value="Daily Wear">Daily Wear</option>
+                        <option value="Professional/Work">Professional / Work</option>
+                        <option value="Traditional/Festive">Traditional / Festive</option>
+                        <option value="Partywear">Partywear</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="outfit-submit-row">
+                <button type="button" id="analyzeOutfitBtn" class="primary-button" disabled>
+                    Analyse My Outfit
+                </button>
+            </div>
+
+            <div id="outfitLoadingState" class="outfit-loading-box" role="status" aria-live="polite" hidden>
+                <span class="outfit-spinner" aria-hidden="true"></span>
+                <span>Analysing your outfit photo with Gemini AI and matching in-stock JewelWise pieces...</span>
+            </div>
+
+            <div id="outfitMatcherNotice" class="sample-disclaimer-banner" role="status" aria-live="polite" hidden></div>
+
+            <div id="outfitFallbackCta" class="outfit-fallback-cta" hidden>
+                <button type="button" id="useManualFinderFallbackBtn" class="secondary-button">
+                    Use Manual Preference Finder Instead
+                </button>
+            </div>
+
+            <div id="outfitMatcherResults" class="outfit-results-shell" aria-live="polite" hidden>
+                <div id="outfitRecognitionSummary"></div>
+                <div id="outfitTradeoffsPanel"></div>
+                <div id="outfitRecommendationsGrid"></div>
+            </div>
         </section>
 
     </main>
@@ -297,6 +376,7 @@
 
     <script src="data.js"></script>
     <script src="recommendation-engine.js"></script>
+    <script src="env-config.js"></script>
     <script src="config.js"></script>
     <script src="catalogue-api.js"></script>
     <script src="script.js"></script>

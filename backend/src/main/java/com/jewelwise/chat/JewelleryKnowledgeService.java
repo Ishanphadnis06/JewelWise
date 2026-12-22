@@ -808,7 +808,7 @@ public class JewelleryKnowledgeService {
                           - **Leave non-priority fields on "Any":** Only active criteria count toward your score, so keeping secondary fields flexible avoids diluting what matters most.
                           - **Give a realistic INR budget:** Budget carries the highest weight (**30%**), so raising or testing a slightly wider ceiling often turns Alternatives into Exact Matches.
                           - **Consider sister categories:** Rings ↔ Bands and Necklaces ↔ Chains ↔ Pendants earn 50% partial category compatibility automatically.
-                        *(Note: The **AI Outfit Matcher** section on `recommend.html` currently previews uploaded outfit photos in your browser rather than running automated vision styling.)*""",
+                        *(Note: The **AI Outfit Matcher** section on `recommend.html` also lets you upload an outfit photograph for multimodal Gemini AI recognition, matched against real in-stock JewelWise pieces with styling trade-offs.)*""",
                 List.of(
                         new ChatResponse.QuickLink("Open Find Jewellery", "recommend.html"),
                         new ChatResponse.QuickLink("Browse All 70 Pieces", "shop.html")
@@ -975,7 +975,7 @@ public class JewelleryKnowledgeService {
                           - If the live `/api/products` backend is unreachable on `recommend.html`, JewelWise automatically loads its built-in sample dataset (`#recSourceNotice`) so preference scoring still runs.
                         • **If Gemini / Chatbot Becomes Unavailable:**
                           - **Automatic Catalogue Mode Fallback:** When Gemini is unconfigured, rate-limited (`HTTP 429`), or times out (`28s` backend / `35s` browser limit), JewelWise AI switches seamlessly to **Catalogue Mode**, still answering general jewellery questions, comparisons, Help Centre topics, and database catalogue searches.
-                          - **Backend Error Bar:** If you see *"Unable to reach JewelWise AI"*, ensure **MySQL** and the **Spring Boot backend (`http://localhost:8080`)** are running, then click the **Retry** button inside the chat bar or browse `shop.html` / `recommend.html` directly.""",
+                          - **Backend Error Bar:** If you see *"Unable to reach JewelWise AI"*, ensure the **JewelWise backend service** and **MySQL database** are online, then click the **Retry** button inside the chat bar or browse `shop.html` / `recommend.html` directly.""",
                 List.of(
                         new ChatResponse.QuickLink("Open Find Jewellery", "recommend.html"),
                         new ChatResponse.QuickLink("Browse Shop", "shop.html")

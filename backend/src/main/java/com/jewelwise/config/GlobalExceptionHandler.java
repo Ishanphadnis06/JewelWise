@@ -2,13 +2,16 @@ package com.jewelwise.config;
 
 import com.jewelwise.auth.ForbiddenException;
 import com.jewelwise.auth.UnauthorizedException;
+import com.jewelwise.outfit.OutfitMatcherException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -50,7 +53,29 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleMaxUpload(MaxUploadSizeExceededException ex) {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(Map.of(
                 "error", "FILE_TOO_LARGE",
-                "message", "Uploaded image exceeds the 5 MB size limit."
+                "code", "FILE_TOO_LARGE",
+                "message", "Uploaded image exceeds the 5 MB size limit.",
+                "fallbackAvailable", false
+        ));
+    }
+
+    @ExceptionHandler(OutfitMatcherException.class)
+    public ResponseEntity<Map<String, Object>> handleOutfitMatcher(OutfitMatcherException ex) {
+        return ResponseEntity.status(ex.getStatus()).body(Map.of(
+                "error", ex.getCode(),
+                "code", ex.getCode(),
+                "message", ex.getMessage(),
+                "fallbackAvailable", ex.isFallbackAvailable()
+        ));
+    }
+
+    @ExceptionHandler({MissingServletRequestPartException.class, MissingServletRequestParameterException.class})
+    public ResponseEntity<Map<String, Object>> handleMissingPart(Exception ex) {
+        return ResponseEntity.badRequest().body(Map.of(
+                "error", "MISSING_IMAGE",
+                "code", "MISSING_IMAGE",
+                "message", "Please upload an outfit photo (JPG, PNG, or WEBP) before clicking Analyse My Outfit.",
+                "fallbackAvailable", false
         ));
     }
 

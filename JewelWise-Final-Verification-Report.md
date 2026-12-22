@@ -104,19 +104,3 @@ cd backend
 mvn test
 mvn spring-boot:run
 ```
-
-
-## 6. GitHub Actions Automated Verification
-
-A GitHub Actions workflow has been added at `.github/workflows/ci.yml`. It is configured to run on pushes and pull requests targeting `main` or `master`, and can also be started manually from the repository Actions tab.
-
-The workflow:
-- provisions Temurin Java 21 and Node.js 22;
-- starts an isolated MySQL 8.4 service;
-- imports the base `jewelwise` schema and both SQL migrations into that disposable CI database;
-- checks that the account, session, notification, and order-history tables exist;
-- runs `mvn test` in `backend/`;
-- runs every `frontend/test/*.test.js` suite and checks frontend JavaScript syntax;
-- packages the backend and uploads Maven test reports/build output as a workflow artifact.
-
-**Important:** The workflow file is included but has not been executed from this chat. It will run only after this project is committed and pushed to GitHub (or manually triggered in GitHub Actions). A green workflow run is the required CI evidence. The MySQL step validates schema creation and migrations; the current Maven suite uses its configured test database and should not be described as a live MySQL application integration test unless a separate test profile actually connects the application to the MySQL service.

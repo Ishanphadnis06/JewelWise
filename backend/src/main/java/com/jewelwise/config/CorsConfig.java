@@ -12,7 +12,7 @@ import java.util.Arrays;
 @Configuration
 public class CorsConfig implements WebMvcConfigurer {
 
-    @Value("${app.cors.allowed-origins:*}")
+    @Value("${app.cors.allowed-origins:${APP_CORS_ALLOWED_ORIGINS:*}}")
     private String allowedOrigins;
 
     private final AuthInterceptor authInterceptor;

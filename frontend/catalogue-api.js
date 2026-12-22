@@ -29,16 +29,49 @@
 
     function resolveImageUrl(rawUrl) {
         if (!rawUrl || typeof rawUrl !== "string") return "";
-        const trimmed = rawUrl.trim();
-        if (!trimmed) return "";
-        if (trimmed.startsWith("/assets/")) {
-            return trimmed.slice(1);
+        const normalizedSlashes = rawUrl.trim().replace(/\\/g, "/");
+        if (!normalizedSlashes) return "";
+
+        const origin = String(API_BASE || "").replace(/\/api\/?$/, "");
+
+        if (/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/.*)$/i.test(normalizedSlashes)) {
+            const pathPart = normalizedSlashes.replace(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i, "");
+            if (/^\/(?:frontend\/)?assets\//i.test(pathPart)) {
+                return pathPart.replace(/^\/(?:frontend\/)?/i, "");
+            }
+            if (/^\/api\/products\/images\/[^?#]+(?:\?.*)?$/i.test(pathPart)) {
+                return origin ? `${origin}${pathPart}` : pathPart;
+            }
         }
-        if (trimmed.startsWith("/api/")) {
-            const origin = String(API_BASE || "").replace(/\/api\/?$/, "");
-            return origin ? `${origin}${trimmed}` : trimmed;
+
+        const frontendAssetMatch = normalizedSlashes.match(/(?:^|\/)frontend\/(assets\/.+)$/i);
+        if (frontendAssetMatch) {
+            return frontendAssetMatch[1];
         }
-        return trimmed;
+        if (normalizedSlashes.startsWith("./assets/")) {
+            return normalizedSlashes.slice(2);
+        }
+        if (normalizedSlashes.startsWith("/assets/")) {
+            return normalizedSlashes.slice(1);
+        }
+        if (normalizedSlashes.startsWith("assets/")) {
+            return normalizedSlashes;
+        }
+        if (/^\/?products\/(?:rings|bands|necklaces|earrings|bracelets|chains|pendants)-\d+\.(?:jpe?g|png|webp)$/i.test(normalizedSlashes)) {
+            return `assets/${normalizedSlashes.replace(/^\/+/, "")}`;
+        }
+        if (/^(?:rings|bands|necklaces|earrings|bracelets|chains|pendants)-\d+\.(?:jpe?g|png|webp)$/i.test(normalizedSlashes)) {
+            return `assets/products/${normalizedSlashes}`;
+        }
+
+        if (/^api\/products\/images\//i.test(normalizedSlashes)) {
+            const withSlash = `/${normalizedSlashes}`;
+            return origin ? `${origin}${withSlash}` : withSlash;
+        }
+        if (normalizedSlashes.startsWith("/api/")) {
+            return origin ? `${origin}${normalizedSlashes}` : normalizedSlashes;
+        }
+        return normalizedSlashes;
     }
 
     function toProduct(row) {
@@ -70,7 +103,12 @@
             || "Wipe gently with a soft dry lint-free microfibre cloth and store separately away from moisture.";
         const finish = (row.finish && String(row.finish).trim()) || "Not specified";
         const colour = (row.colour && String(row.colour).trim()) || finish || "Not specified";
-        const resolvedImageUrl = resolveImageUrl(row.imageUrl || (row.imageFilename ? `assets/products/${row.imageFilename}` : ""));
+        const rawImageCandidate = row.imageUrl
+            || row.image_url
+            || row.image
+            || row.imagePath
+            || (row.imageFilename ? `assets/products/${row.imageFilename}` : "");
+        const resolvedImageUrl = resolveImageUrl(rawImageCandidate);
         const illustrativeSpecification = row.illustrativeSpecification !== false;
 
         const specAndFinishText = [purityKaratage, finish, material].filter(Boolean).join(" ");

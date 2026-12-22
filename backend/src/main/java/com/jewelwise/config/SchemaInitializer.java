@@ -1,6 +1,10 @@
 package com.jewelwise.config;
 
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -8,27 +12,78 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Ensures e-commerce persistence tables and additive Batch 1 product specification columns
- * exist at application startup without modifying or dropping existing product catalogue records.
+ * Verifies required e-commerce tables and additive columns at startup without dropping
+ * or altering existing product catalogue rows, orders, accounts, or notifications.
+ * When Flyway is active (spring.flyway.enabled=true), Flyway is the authoritative DDL owner
+ * and SchemaInitializer strictly runs read-only schema compatibility verification.
  */
-@Component
+@Component("schemaInitializer")
 public class SchemaInitializer {
 
-    private final JdbcTemplate jdbc;
+    private static final Logger log = LoggerFactory.getLogger(SchemaInitializer.class);
 
-    public SchemaInitializer(JdbcTemplate jdbc) {
+    private static final List<String> REQUIRED_TABLES = List.of(
+            "categories", "materials", "outfits", "usage_types",
+            "products", "product_materials", "product_outfits", "product_usage_types",
+            "carts", "cart_items", "orders", "order_items",
+            "payments", "users", "user_sessions", "order_status_history", "notifications"
+    );
+
+    private static final Map<String, List<String>> REQUIRED_COLUMNS = Map.of(
+            "products", List.of(
+                    "colour", "purity_karatage", "is_gold", "design_details",
+                    "dimensions", "weight", "style_characteristics", "care_instructions",
+                    "collection_tag", "illustrative_specification", "stock_quantity"
+            ),
+            "orders", List.of("user_id", "tracking_note", "updated_by")
+    );
+
+    private final JdbcTemplate jdbc;
+    private final boolean enabled;
+    private final boolean verifyOnly;
+    private final boolean flywayEnabled;
+
+    public SchemaInitializer(JdbcTemplate jdbc, boolean enabled, boolean verifyOnly) {
+        this(jdbc, enabled, verifyOnly, false);
+    }
+
+    @Autowired
+    public SchemaInitializer(
+            JdbcTemplate jdbc,
+            @Value("${app.schema.initializer.enabled:${APP_SCHEMA_INITIALIZER_ENABLED:true}}") boolean enabled,
+            @Value("${app.schema.initializer.verify-only:${APP_SCHEMA_VERIFY_ONLY:false}}") boolean verifyOnly,
+            @Value("${spring.flyway.enabled:${FLYWAY_ENABLED:true}}") boolean flywayEnabled
+    ) {
         this.jdbc = jdbc;
+        this.enabled = enabled;
+        this.verifyOnly = verifyOnly;
+        this.flywayEnabled = flywayEnabled;
     }
 
     @PostConstruct
     public void ensureEcommerceTables() {
+        if (!enabled) {
+            log.info("SchemaInitializer is disabled (app.schema.initializer.enabled=false).");
+            return;
+        }
+
+        if (verifyOnly || flywayEnabled) {
+            log.info("SchemaInitializer running in verify-only mode ({}).",
+                    flywayEnabled ? "Flyway manages DDL" : "verify-only=true");
+            verifyRequiredSchemaPresent();
+            return;
+        }
+
         ensureTableColumns("products", additiveProductColumns());
 
         jdbc.execute("""
@@ -168,6 +223,100 @@ public class SchemaInitializer {
                   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
                 """);
+
+        verifyRequiredSchemaPresent();
+    }
+
+    private void verifyRequiredSchemaPresent() {
+        DataSource dataSource = jdbc.getDataSource();
+        if (dataSource == null) {
+            throw new IllegalStateException("JewelWise DataSource is null; cannot verify database schema.");
+        }
+
+        Set<String> existingTables = new HashSet<>();
+        try (Connection conn = dataSource.getConnection()) {
+            DatabaseMetaData meta = conn.getMetaData();
+            String catalog = conn.getCatalog();
+            collectUserTables(meta, catalog, existingTables);
+            if (existingTables.isEmpty() && catalog != null) {
+                collectUserTables(meta, null, existingTables);
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException(
+                    "Unable to inspect database metadata during JewelWise schema verification: " + ex.getMessage(), ex);
+        }
+
+        List<String> missingTables = new ArrayList<>();
+        for (String table : REQUIRED_TABLES) {
+            if (!existingTables.contains(table)) {
+                missingTables.add(table);
+            }
+        }
+        if (!missingTables.isEmpty()) {
+            throw new IllegalStateException(
+                    "Incompatible or incomplete JewelWise database schema. Missing tables: "
+                            + String.join(", ", missingTables)
+                            + ". Ensure Flyway migrations (V1-V3) are enabled or inspect database state using database/migrations/verify_existing_db_before_flyway.sql.");
+        }
+
+        List<String> missingColumns = new ArrayList<>();
+        try (Connection conn = dataSource.getConnection()) {
+            DatabaseMetaData meta = conn.getMetaData();
+            String catalog = conn.getCatalog();
+            for (Map.Entry<String, List<String>> entry : REQUIRED_COLUMNS.entrySet()) {
+                Set<String> cols = inspectColumns(meta, catalog, entry.getKey());
+                for (String requiredCol : entry.getValue()) {
+                    if (!cols.contains(requiredCol)) {
+                        missingColumns.add(entry.getKey() + "." + requiredCol);
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            throw new IllegalStateException(
+                    "Unable to inspect database columns during JewelWise schema verification: " + ex.getMessage(), ex);
+        }
+
+        if (!missingColumns.isEmpty()) {
+            throw new IllegalStateException(
+                    "Incompatible or incomplete JewelWise database schema. Missing columns: "
+                            + String.join(", ", missingColumns)
+                            + ". Ensure Flyway migrations (V1-V3) completed cleanly.");
+        }
+    }
+
+    private Set<String> inspectColumns(DatabaseMetaData meta, String catalog, String tableName) throws SQLException {
+        Set<String> existingColumns = new HashSet<>();
+        for (String tableCandidate : new String[]{tableName.toLowerCase(Locale.ROOT), tableName.toUpperCase(Locale.ROOT)}) {
+            try (ResultSet rs = meta.getColumns(catalog, null, tableCandidate, null)) {
+                while (rs.next()) {
+                    String col = rs.getString("COLUMN_NAME");
+                    if (col != null) {
+                        existingColumns.add(col.toLowerCase(Locale.ROOT));
+                    }
+                }
+            }
+        }
+        return existingColumns;
+    }
+
+    private void collectUserTables(DatabaseMetaData meta, String catalog, Set<String> out) throws SQLException {
+        try (ResultSet rs = meta.getTables(catalog, null, "%", new String[]{"TABLE", "BASE TABLE"})) {
+            while (rs.next()) {
+                String schema = rs.getString("TABLE_SCHEM");
+                if (schema != null) {
+                    String upperSchema = schema.toUpperCase(Locale.ROOT);
+                    if ("INFORMATION_SCHEMA".equals(upperSchema)
+                            || "PG_CATALOG".equals(upperSchema)
+                            || "SYS".equals(upperSchema)) {
+                        continue;
+                    }
+                }
+                String name = rs.getString("TABLE_NAME");
+                if (name != null) {
+                    out.add(name.toLowerCase(Locale.ROOT));
+                }
+            }
+        }
     }
 
     private Map<String, String> additiveProductColumns() {
@@ -215,11 +364,12 @@ public class SchemaInitializer {
                     }
                 }
             }
-        } catch (Exception ex) {
-            return;
+        } catch (SQLException ex) {
+            throw new IllegalStateException("Failed to inspect columns for table '" + tableName + "': " + ex.getMessage(), ex);
         }
 
         if (existingColumns.isEmpty()) {
+            log.warn("Table '{}' was not found when checking additive columns; ensure Flyway V1 migration ran.", tableName);
             return;
         }
 

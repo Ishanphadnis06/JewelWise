@@ -1,0 +1,7 @@
+test/
+package.json
+Dockerfile
+nginx.conf
+docker-entrypoint.sh
+.dockerignore
+*.log

@@ -1,0 +1,138 @@
+warning: in the working copy of '.github/workflows/ci.yml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of '.gitignore', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'GEMINI_CHATBOT_SETUP.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'JewelWise-Final-Verification-Report.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'SETUP_AND_DEPLOYMENT.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/pom.xml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/HelloController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/JewelwiseBackendApplication.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/admin/AdminDashboardController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/admin/AdminProductController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/AccountController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/AdminBootstrapRunner.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/AuthContext.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/AuthController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/AuthInterceptor.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/AuthService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/AuthenticatedUser.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/BootstrapAdminRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/ChangePasswordRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/ForbiddenException.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/LoginRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/PasswordHasher.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/RegisterRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/UnauthorizedException.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/UpdateProfileRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/UserProfileResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/auth/UserRole.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/cart/CartController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/cart/CartItemRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/cart/CartItemResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/cart/CartRepository.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/cart/CartResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/cart/UpdateCartQuantityRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/chat/ChatCatalogueService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/chat/ChatController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/chat/ChatHistoryMessage.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/chat/ChatRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/chat/ChatResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/chat/ChatService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/chat/GeminiConfig.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/chat/GeminiService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/chat/JewelleryKnowledgeService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/config/CorsConfig.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/config/GlobalExceptionHandler.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/config/SchemaInitializer.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/notification/NotificationController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/notification/NotificationResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/notification/NotificationService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/AdminOrderStatusRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/CreateOrderRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/OrderController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/OrderItemRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/OrderItemResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/OrderResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/OrderService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/OrderStatusHistoryResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/PaymentRecordResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/order/SimulatedPaymentRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/product/AdminProductRequest.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/product/ProductController.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/product/ProductImageStorageService.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/product/ProductRepository.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/java/com/jewelwise/product/ProductResponse.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/resources/application-gemini.properties.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/resources/application.properties', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/main/resources/application.properties.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/test/java/com/jewelwise/JewelwiseBackendApplicationTests.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/test/java/com/jewelwise/JewelwiseFeatureIntegrationTests.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/test/java/com/jewelwise/chat/ChatChatbotTests.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/test/resources/application.properties', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/test/resources/data.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/src/test/resources/schema.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'database/jewelwise_database_fixed.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'database/migrations/batch1_extend_products.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'database/migrations/batch2_accounts_admin_orders_notifications.sql', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/about.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/account.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/account.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/admin.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/admin.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/assets/products/generate-catalogue-images.mjs', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/assets/products/image-manifest.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/cart.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/catalogue-api.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/checkout.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/config.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/data.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/index.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/recommend.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/recommendation-engine.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/script.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/shop.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/style.css', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/success.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/test/account-admin.test.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/test/cart.test.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/test/catalogue-api.test.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/test/chat.test.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/test/checkout.test.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/test/recommendation-engine.test.js', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/test/test-runner.html', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/test/ui-polish.test.js', LF will be replaced by CRLF the next time Git touches it
+ .env.example                                       |  47 [32m+[m[31m-[m
+ .github/workflows/ci.yml                           | 222 [32m++++[m[31m--[m
+ .gitignore                                         |   4 [32m+[m
+ JewelWise-Final-Verification-Report.md             |  16 [31m-[m
+ SETUP_AND_DEPLOYMENT.md                            |  74 [32m+[m[31m-[m
+ backend/pom.xml                                    |   8 [32m+[m
+ .../com/jewelwise/JewelwiseBackendApplication.java |  45 [32m+[m[31m-[m
+ .../com/jewelwise/chat/ChatCatalogueService.java   |   8 [32m+[m[31m-[m
+ .../java/com/jewelwise/chat/GeminiService.java     | 390 [32m+++++++++[m[31m-[m
+ .../jewelwise/chat/JewelleryKnowledgeService.java  |   4 [32m+[m[31m-[m
+ .../main/java/com/jewelwise/config/CorsConfig.java |   2 [32m+[m[31m-[m
+ .../jewelwise/config/GlobalExceptionHandler.java   |  27 [32m+[m[31m-[m
+ .../com/jewelwise/config/SchemaInitializer.java    | 162 [32m++++[m[31m-[m
+ .../product/ProductImageStorageService.java        | 282 [32m+++++++[m[31m-[m
+ backend/src/main/resources/application.properties  |  68 [32m+[m[31m-[m
+ .../main/resources/application.properties.example  |  41 [32m+[m[31m-[m
+ .../java/com/jewelwise/chat/ChatChatbotTests.java  |   3 [32m+[m[31m-[m
+ backend/src/test/resources/application.properties  |  10 [32m+[m[31m-[m
+ database/migrations/batch1_extend_products.sql     |   2 [32m+[m[31m-[m
+ frontend/about.html                                |   1 [32m+[m
+ frontend/account.html                              |  76 [32m+[m[31m-[m
+ frontend/account.js                                | 124 [32m+++[m[31m-[m
+ frontend/admin.html                                |   1 [32m+[m
+ frontend/cart.html                                 |   1 [32m+[m
+ frontend/catalogue-api.js                          |  56 [32m+[m[31m-[m
+ frontend/checkout.html                             |   1 [32m+[m
+ frontend/config.js                                 |  27 [32m+[m[31m-[m
+ frontend/index.html                                |   1 [32m+[m
+ frontend/recommend.html                            | 146 [32m+++[m[31m-[m
+ frontend/script.js                                 | 622 [32m+++++++++++++[m[31m---[m
+ frontend/shop.html                                 |   1 [32m+[m
+ frontend/style.css                                 | 783 [32m+++++++++++++++++++[m[31m--[m
+ frontend/success.html                              |   1 [32m+[m
+ frontend/test/account-admin.test.js                | 128 [32m+++[m[31m-[m
+ frontend/test/catalogue-api.test.js                | 117 [32m++[m[31m-[m
+ 35 files changed, 3049 insertions(+), 452 deletions(-)

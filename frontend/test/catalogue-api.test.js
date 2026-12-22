@@ -88,6 +88,34 @@ const assert = require('assert');
     ok(products[0].careInstructions.includes('microfibre'), 'maps careInstructions');
     ok(products[0].collectionTag === 'BEST_SELLER', 'maps collectionTag');
     ok(products[0].imageUrl === 'assets/products/rings-01.jpg', 'normalizes leading slash on /assets/products paths');
+    ok(context.window.JewelWiseCatalogue.resolveImageUrl('./assets/products/bands-01.jpg') === 'assets/products/bands-01.jpg', 'normalizes ./assets/ path');
+    ok(context.window.JewelWiseCatalogue.resolveImageUrl('frontend/assets/products/earrings-01.jpg') === 'assets/products/earrings-01.jpg', 'strips frontend/ prefix cleanly');
+    ok(context.window.JewelWiseCatalogue.resolveImageUrl('necklaces-01.jpg') === 'assets/products/necklaces-01.jpg', 'normalizes bare catalogue image filename');
+    ok(context.window.JewelWiseCatalogue.resolveImageUrl('http://127.0.0.1:8080/api/products/images/demo.jpg') === 'http://localhost:8080/api/products/images/demo.jpg', 'rewrites local uploaded image origin to active API base');
+    ok(context.window.JewelWiseCatalogue.resolveImageUrl('assets\\products\\rings-02.jpg') === 'assets/products/rings-02.jpg', 'normalizes Windows backslashes on bundled assets paths');
+    ok(context.window.JewelWiseCatalogue.resolveImageUrl('http://localhost:8080/assets/products/rings-03.jpg') === 'assets/products/rings-03.jpg', 'rewrites backend-origin /assets paths to frontend-relative assets paths');
+    ok(context.window.JewelWiseCatalogue.resolveImageUrl('products/bands-02.jpg') === 'assets/products/bands-02.jpg', 'normalizes products/<file> relative paths');
+    ok(context.window.JewelWiseCatalogue.resolveImageUrl('api/products/images/up-1.jpg?v=2') === 'http://localhost:8080/api/products/images/up-1.jpg?v=2', 'preserves query string and resolves api/products/images without leading slash');
+    const aliasProduct = context.window.JewelWiseCatalogue.toProduct({
+        id: 'TEST-ALIAS-01',
+        name: 'Alias Image Ring',
+        category: 'Rings',
+        audience: 'Women',
+        price: 2500,
+        image_url: '/assets/products/rings-04.jpg',
+        available: true
+    });
+    ok(aliasProduct.imageUrl === 'assets/products/rings-04.jpg', 'maps image_url snake_case field via toProduct');
+    const filenameProduct = context.window.JewelWiseCatalogue.toProduct({
+        id: 'TEST-FILE-01',
+        name: 'Filename Fallback Bracelet',
+        category: 'Bracelets',
+        audience: 'Unisex',
+        price: 3100,
+        imageFilename: 'bracelets-04.jpg',
+        available: true
+    });
+    ok(filenameProduct.imageUrl === 'assets/products/bracelets-04.jpg', 'maps imageFilename field via toProduct');
     ok(products[1].isGold === false && products[1].purityKaratage === '', 'non-gold silver product never receives gold karatage');
     ok(requestedUrl.includes('q=diamond'), 'keyword search is sent to the backend API');
     ok(context.window.JEWELWISE_CATALOGUE_SOURCE === 'mysql-api', 'records mysql-api catalogue source');
@@ -195,25 +223,53 @@ const assert = require('assert');
         'modalQuantityInput', 'modalCartFeedback', 'modalRelatedSection', 'modalRelatedGrid', 'modalCloseBtn'
     ];
     const domMap = Object.fromEntries(modalIds.map(id => [id, makeEl(id)]));
+    let docErrorListener = null;
+    const uploadedProduct = context.window.JewelWiseCatalogue.toProduct({
+        id: 'UPL-001',
+        name: 'Custom Studio Emerald Ring',
+        category: 'Rings',
+        audience: 'Women',
+        price: 18500,
+        imageUrl: 'api/products/images/upload-1.webp?v=2',
+        available: true
+    });
+    const missingImageProduct = context.window.JewelWiseCatalogue.toProduct({
+        id: 'MIS-001',
+        name: 'Pending Studio Necklace',
+        category: 'Necklaces',
+        audience: 'Women',
+        price: 4200,
+        imageUrl: '',
+        available: true
+    });
+    const scriptProducts = [...adaptedAll70, uploadedProduct, missingImageProduct];
     const scriptCtx = {
         console,
         URLSearchParams,
-        SAMPLE_PRODUCTS: adaptedAll70,
-        window: { JEWELWISE_API_BASE: 'http://localhost:8080/api', location: { search: '', origin: 'http://localhost' }, history: { length: 1 } },
+        SAMPLE_PRODUCTS: scriptProducts,
+        window: {
+            JEWELWISE_API_BASE: 'http://localhost:8080/api',
+            JewelWiseCatalogue: context.window.JewelWiseCatalogue,
+            location: { search: '', origin: 'http://localhost' },
+            history: { length: 1 }
+        },
         document: {
             body: { style: {} },
             activeElement: null,
             getElementById: id => domMap[id] || null,
             querySelectorAll: () => [],
             querySelector: () => null,
-            addEventListener: (ev, cb) => { if (ev === 'DOMContentLoaded') scriptCtx._domReady = cb; }
+            addEventListener: (ev, cb) => {
+                if (ev === 'DOMContentLoaded') scriptCtx._domReady = cb;
+                if (ev === 'error') docErrorListener = cb;
+            }
         }
     };
     vm.createContext(scriptCtx);
     vm.runInContext(
         fs.readFileSync(path.join(__dirname, '../script.js'), 'utf8')
             .replace('(function () {', 'window.__jwTestHooks = (function () {')
-            .replace(/\}\)\(\);\s*$/, 'return { openProductDetailsModal, getSimpleMaterialLabel, renderCatalogueCardHtml }; })();'),
+            .replace(/\}\)\(\);\s*$/, 'return { openProductDetailsModal, getSimpleMaterialLabel, renderCatalogueCardHtml, renderRecommendationCardHtml, getProductMediaSpec }; })();'),
         scriptCtx
     );
     const hooks = scriptCtx.window.__jwTestHooks;
@@ -221,6 +277,59 @@ const assert = require('assert');
     hooks.openProductDetailsModal('RIN-001');
     ok(domMap.modalSpecPurityRow.hidden === false && domMap.modalSpecPurity.textContent.includes('18K Solid Gold'),
         'modal displays Solid Gold Purity row for 18K solid gold');
+
+    // Verify exact image parity between full catalogue cards and individual product-detail modal
+    const extractImgSrc = html => {
+        const m = String(html || '').match(/<img[^>]*src="([^"]+)"/i);
+        return m ? m[1] : '';
+    };
+    ['RIN-001', 'RIN-002', 'UPL-001'].forEach(pid => {
+        const prod = scriptProducts.find(item => item.id === pid);
+        const cardHtml = hooks.renderCatalogueCardHtml(prod);
+        hooks.openProductDetailsModal(pid);
+        const cardSrc = extractImgSrc(cardHtml);
+        const modalSrc = extractImgSrc(domMap.modalProductVisual.innerHTML);
+        ok(Boolean(cardSrc) && cardSrc === modalSrc, `${pid} catalogue card renders the exact same real <img> URL (${cardSrc}) as modal`);
+        ok(!cardHtml.includes('shop-svg-wrap') && !/<svg\b/i.test(cardHtml), `${pid} catalogue card emits real <img> without premature SVG placeholder or shop-svg-wrap`);
+        ok(!domMap.modalProductVisual.className.includes('shop-svg-wrap'), `${pid} modal visual omits shop-svg-wrap when image exists`);
+    });
+
+    const recCardHtml = hooks.renderRecommendationCardHtml({
+        rank: 1,
+        matchScore: 95,
+        matchTier: 'exact',
+        tierLabel: 'Exact Match',
+        product: byId['RIN-002'],
+        satisfiedPreferences: [],
+        partiallySatisfiedPreferences: [],
+        unsatisfiedPreferences: []
+    }, false, false);
+    ok(extractImgSrc(recCardHtml) === 'assets/products/rings-02.jpg' && !recCardHtml.includes('shop-svg-wrap') && !/<svg\b/i.test(recCardHtml),
+        'recommendation card resolves real image URL and omits premature SVG placeholder');
+
+    const missingCardHtml = hooks.renderCatalogueCardHtml(missingImageProduct);
+    hooks.openProductDetailsModal('MIS-001');
+    ok(!/<img\b/i.test(missingCardHtml) && missingCardHtml.includes('shop-svg-wrap') && /<svg\b/i.test(missingCardHtml),
+        'catalogue card uses category SVG fallback with shop-svg-wrap when product image URL is absent');
+    ok(!/<img\b/i.test(domMap.modalProductVisual.innerHTML) && domMap.modalProductVisual.className.includes('shop-svg-wrap'),
+        'modal view uses category SVG fallback cleanly when product image URL is absent');
+
+    // Simulate broken image load failure to ensure fallback SVG triggers only on real error events
+    const fakeContainer = {
+        classList: { added: [], add(c) { this.added.push(c); } },
+        innerHTML: '<img src="assets/products/missing.jpg">'
+    };
+    const fakeImg = {
+        tagName: 'IMG',
+        dataset: {},
+        parentElement: fakeContainer,
+        hasAttribute: attr => attr === 'data-jw-img',
+        getAttribute: attr => (attr === 'data-svg-fallback' ? 'necklace' : '')
+    };
+    assert.ok(typeof docErrorListener === 'function', 'registers document error fallback listener');
+    docErrorListener({ target: fakeImg });
+    ok(fakeImg.dataset.jwFallbackDone === 'true' && fakeContainer.classList.added.includes('shop-svg-wrap') && /<svg\b/i.test(fakeContainer.innerHTML),
+        'document error fallback listener swaps in category SVG and shop-svg-wrap only when <img> fails to load');
 
     hooks.openProductDetailsModal('BAN-001');
     ok(domMap.modalSpecPurityRow.hidden === false && domMap.modalSpecPurity.textContent.includes('22K Solid Gold'),

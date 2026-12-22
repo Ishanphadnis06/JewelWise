@@ -98,21 +98,37 @@
         }
     }
 
-    function renderProductMediaInner(product) {
-        const imageUrl = product.imageUrl
-            ? (window.JewelWiseCatalogue ? window.JewelWiseCatalogue.resolveImageUrl(product.imageUrl) : product.imageUrl)
-            : "";
+    function getProductMediaSpec(product) {
+        const rawCandidate = product
+            && (product.imageUrl
+                || product.image_url
+                || product.image
+                || product.imagePath
+                || (product.imageFilename ? `assets/products/${product.imageFilename}` : ""));
+        const resolvedUrl = resolveProductImageUrl(rawCandidate);
+        const svgType = (product && product.svgType)
+            || inferSvgTypeFromCategory(
+                product && (product.category || product.name || ""),
+                product && product.id,
+                resolvedUrl
+            );
+        return { resolvedUrl, svgType, hasImage: Boolean(resolvedUrl) };
+    }
 
-        if (imageUrl) {
-            return `<img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(product.name)}" loading="lazy" data-jw-img="true" data-svg-fallback="${escapeHtml(product.svgType || "ring")}">`;
+    function renderProductMediaInner(product) {
+        const media = getProductMediaSpec(product);
+        if (media.hasImage) {
+            return `<img src="${escapeHtml(media.resolvedUrl)}" alt="${escapeHtml((product && product.name) || "JewelWise piece")}" decoding="async" referrerpolicy="no-referrer" data-jw-img="true" data-svg-fallback="${escapeHtml(media.svgType)}">`;
         }
-        return getJewellerySVG(product.svgType || "ring");
+        return getJewellerySVG(media.svgType);
     }
 
     // Graceful SVG fallback whenever any local product image file is missing on disk
     document.addEventListener("error", function (event) {
         const target = event.target;
         if (!target || target.tagName !== "IMG" || !target.hasAttribute("data-jw-img")) return;
+        if (target.dataset && target.dataset.jwFallbackDone === "true") return;
+        if (target.dataset) target.dataset.jwFallbackDone = "true";
         const container = target.parentElement;
         if (!container) return;
         const svgType = target.getAttribute("data-svg-fallback") || "ring";
@@ -202,32 +218,59 @@
         if (window.JewelWiseCatalogue && typeof window.JewelWiseCatalogue.resolveImageUrl === "function") {
             return window.JewelWiseCatalogue.resolveImageUrl(rawUrl);
         }
-        const trimmed = rawUrl.trim();
-        if (trimmed.startsWith("/assets/")) return trimmed.slice(1);
-        if (trimmed.startsWith("/api/")) {
-            const origin = String(getApiBase() || "").replace(/\/api\/?$/, "");
-            return origin ? `${origin}${trimmed}` : trimmed;
+        const normalizedSlashes = rawUrl.trim().replace(/\\/g, "/");
+        if (!normalizedSlashes) return "";
+        const origin = String(getApiBase() || "").replace(/\/api\/?$/, "");
+        if (/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/.*)$/i.test(normalizedSlashes)) {
+            const pathPart = normalizedSlashes.replace(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?/i, "");
+            if (/^\/(?:frontend\/)?assets\//i.test(pathPart)) {
+                return pathPart.replace(/^\/(?:frontend\/)?/i, "");
+            }
+            if (/^\/api\/products\/images\/[^?#]+(?:\?.*)?$/i.test(pathPart)) {
+                return origin ? `${origin}${pathPart}` : pathPart;
+            }
         }
-        return trimmed;
+        const frontendAssetMatch = normalizedSlashes.match(/(?:^|\/)frontend\/(assets\/.+)$/i);
+        if (frontendAssetMatch) return frontendAssetMatch[1];
+        if (normalizedSlashes.startsWith("./assets/")) return normalizedSlashes.slice(2);
+        if (normalizedSlashes.startsWith("/assets/")) return normalizedSlashes.slice(1);
+        if (normalizedSlashes.startsWith("assets/")) return normalizedSlashes;
+        if (/^\/?products\/(?:rings|bands|necklaces|earrings|bracelets|chains|pendants)-\d+\.(?:jpe?g|png|webp)$/i.test(normalizedSlashes)) {
+            return `assets/${normalizedSlashes.replace(/^\/+/, "")}`;
+        }
+        if (/^(?:rings|bands|necklaces|earrings|bracelets|chains|pendants)-\d+\.(?:jpe?g|png|webp)$/i.test(normalizedSlashes)) {
+            return `assets/products/${normalizedSlashes}`;
+        }
+        if (/^api\/products\/images\//i.test(normalizedSlashes)) {
+            const withSlash = `/${normalizedSlashes}`;
+            return origin ? `${origin}${withSlash}` : withSlash;
+        }
+        if (normalizedSlashes.startsWith("/api/")) {
+            return origin ? `${origin}${normalizedSlashes}` : normalizedSlashes;
+        }
+        return normalizedSlashes;
     }
 
-    function inferSvgTypeFromCategory(categoryName) {
+    function inferSvgTypeFromCategory(categoryName, productId, imageUrl) {
         const normalized = String(categoryName || "").trim().toLowerCase();
-        if (normalized.includes("ring")) return "ring";
-        if (normalized.includes("band")) return "band";
-        if (normalized.includes("necklace")) return "necklace";
-        if (normalized.includes("earring")) return "earring";
-        if (normalized.includes("bracelet") || normalized.includes("cuff")) return "bracelet";
-        if (normalized.includes("chain")) return "chain";
-        if (normalized.includes("pendant")) return "pendant";
+        const pid = String(productId || "").trim().toUpperCase();
+        const urlLower = String(imageUrl || "").trim().toLowerCase();
+
+        if (normalized.includes("earring") || /\b(studs?|drops?|hoops?|jhumkas?|chandbalis?|dangles?)\b/.test(normalized) || pid.startsWith("EAR-") || urlLower.includes("/earrings-")) return "earring";
+        if (normalized.includes("necklace") || /\b(choker|mangalsutra|collar|haar|lariat)\b/.test(normalized) || pid.startsWith("NEC-") || urlLower.includes("/necklaces-")) return "necklace";
+        if (normalized.includes("bracelet") || /\b(cuff|bangle|kada|wristlet)\b/.test(normalized) || pid.startsWith("BRA-") || urlLower.includes("/bracelets-")) return "bracelet";
+        if (normalized.includes("pendant") || /\b(locket|charm|medallion|solitaire drop)\b/.test(normalized) || pid.startsWith("PEN-") || urlLower.includes("/pendants-")) return "pendant";
+        if (normalized.includes("chain") || /\b(box chain|figaro|curb|rope chain|snake chain)\b/.test(normalized) || pid.startsWith("CHA-") || urlLower.includes("/chains-")) return "chain";
+        if (normalized.includes("band") || pid.startsWith("BAN-") || urlLower.includes("/bands-")) return "band";
+        if (normalized.includes("ring") || pid.startsWith("RIN-") || urlLower.includes("/rings-")) return "ring";
         return "ring";
     }
 
-    function renderOrderItemMedia(imageUrl, altText, categoryHint) {
+    function renderOrderItemMedia(imageUrl, altText, categoryHint, productId) {
         const resolved = resolveProductImageUrl(imageUrl);
-        const svgType = inferSvgTypeFromCategory(categoryHint || altText);
+        const svgType = inferSvgTypeFromCategory(categoryHint || altText, productId, resolved);
         if (resolved) {
-            return `<img src="${escapeHtml(resolved)}" alt="${escapeHtml(altText || "Jewellery piece")}" loading="lazy" data-jw-img="true" data-svg-fallback="${escapeHtml(svgType)}">`;
+            return `<img src="${escapeHtml(resolved)}" alt="${escapeHtml(altText || "Jewellery piece")}" loading="lazy" referrerpolicy="no-referrer" data-jw-img="true" data-svg-fallback="${escapeHtml(svgType)}">`;
         }
         return getJewellerySVG(svgType);
     }
@@ -253,7 +296,11 @@
     function toFriendlyApiError(error, fallbackMessage) {
         const raw = error && error.message ? String(error.message).trim() : "";
         if (!raw || /failed to fetch|networkerror|load failed|unexpected token/i.test(raw)) {
-            return fallbackMessage || "Unable to connect to the JewelWise backend. Please ensure MySQL and Spring Boot (http://localhost:8080) are running, then try again.";
+            if (fallbackMessage) return fallbackMessage;
+            const apiBase = String(getApiBase() || "");
+            return /localhost|127\.0\.0\.1/i.test(apiBase)
+                ? "Unable to connect to the JewelWise backend. Please ensure MySQL and Spring Boot (http://localhost:8080) are running, then try again."
+                : "Unable to connect to the JewelWise backend service right now. Please try again shortly.";
         }
         if (/exception|sql|jdbc|hibernate|stack|at com\.|org\.springframework|java\./i.test(raw)) {
             return fallbackMessage || "A temporary server error occurred. Please try again.";
@@ -483,7 +530,8 @@
 
         const visualEl = document.getElementById("modalProductVisual");
         if (visualEl) {
-            visualEl.className = product.imageUrl ? "jw-modal-visual" : "jw-modal-visual shop-svg-wrap";
+            const modalMedia = getProductMediaSpec(product);
+            visualEl.className = modalMedia.hasImage ? "jw-modal-visual" : "jw-modal-visual shop-svg-wrap";
             visualEl.innerHTML = renderProductMediaInner(product);
         }
 
@@ -596,7 +644,7 @@
             if (related.length > 0) {
                 relatedGrid.innerHTML = related.map(rel => `
                     <button type="button" class="jw-related-card" data-action="view-details" data-product-id="${escapeHtml(rel.id)}">
-                        <div class="jw-related-thumb ${rel.imageUrl ? "" : "shop-svg-wrap"}">${renderProductMediaInner(rel)}</div>
+                        <div class="jw-related-thumb ${getProductMediaSpec(rel).hasImage ? "" : "shop-svg-wrap"}">${renderProductMediaInner(rel)}</div>
                         <div class="jw-related-info">
                             <span class="jw-related-cat">${escapeHtml(rel.category)}</span>
                             <strong>${escapeHtml(rel.name)}</strong>
@@ -715,9 +763,10 @@
         const stockCount = typeof product.stockQuantity === "number" ? product.stockQuantity : 25;
         const isOutOfStock = product.available === false || stockCount <= 0;
         const stockBadgeHtml = renderStockBadgeHtml(product);
+        const cardMedia = getProductMediaSpec(product);
         return `
             <article class="product-card shop-product-card${isOutOfStock ? " is-out-of-stock" : ""}" data-product-id="${escapeHtml(product.id)}">
-                <div class="product-image-wrap ${product.imageUrl ? "" : "shop-svg-wrap"} clickable-media" data-action="view-details" data-product-id="${escapeHtml(product.id)}">
+                <div class="product-image-wrap ${cardMedia.hasImage ? "" : "shop-svg-wrap"} clickable-media" data-action="view-details" data-product-id="${escapeHtml(product.id)}">
                     ${renderProductMediaInner(product)}
                 </div>
                 <div class="product-info">
@@ -1184,7 +1233,7 @@
                     </div>
                 </div>
 
-                <div class="product-image-wrap ${product.imageUrl ? "" : "shop-svg-wrap"} rec-svg-wrap clickable-media" data-action="view-details" data-product-id="${escapeHtml(product.id)}">
+                <div class="product-image-wrap ${getProductMediaSpec(product).hasImage ? "" : "shop-svg-wrap"} rec-svg-wrap clickable-media" data-action="view-details" data-product-id="${escapeHtml(product.id)}">
                     ${renderProductMediaInner(product)}
                 </div>
 
@@ -1377,14 +1426,203 @@
     }
 
     // ======================================
-    // AI OUTFIT PHOTO PREVIEW (PRESERVED)
+    // MULTIMODAL AI OUTFIT MATCHER
     // ======================================
+
+    const OUTFIT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+    const OUTFIT_ALLOWED_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp"]);
+    const OUTFIT_ALLOWED_MIMES = new Set(["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp"]);
+
+    function validateOutfitImageFile(file) {
+        if (!file) {
+            return { valid: false, message: "Please upload an outfit photo (JPG, PNG, or WEBP) before clicking Analyse My Outfit." };
+        }
+        const size = typeof file.size === "number" ? file.size : 0;
+        if (size <= 0) {
+            return { valid: false, message: "The selected image file is empty. Please choose a valid JPG, PNG, or WEBP photo." };
+        }
+        if (size > OUTFIT_MAX_IMAGE_BYTES) {
+            return { valid: false, message: "Selected outfit image exceeds the 5 MB limit. Please choose a smaller photo." };
+        }
+        const name = typeof file.name === "string" ? file.name.trim() : "";
+        const dotIdx = name.lastIndexOf(".");
+        const ext = dotIdx > -1 && dotIdx < name.length - 1 ? name.slice(dotIdx + 1).toLowerCase() : "";
+        const mime = typeof file.type === "string" ? file.type.split(";")[0].trim().toLowerCase() : "";
+
+        if (ext && !OUTFIT_ALLOWED_EXTENSIONS.has(ext)) {
+            return { valid: false, message: `Unsupported file extension (.${ext}). Please upload a JPG, PNG, or WEBP outfit photo.` };
+        }
+        if (mime && mime !== "application/octet-stream" && !OUTFIT_ALLOWED_MIMES.has(mime)) {
+            return { valid: false, message: `Unsupported image format (${mime}). Please upload a JPG, PNG, or WEBP outfit photo.` };
+        }
+        if (!ext && !mime) {
+            return { valid: false, message: "Unable to verify image format. Please upload a JPG, PNG, or WEBP outfit photo." };
+        }
+        return { valid: true };
+    }
+
+    function normalizeOutfitProduct(rawProduct) {
+        if (!rawProduct) return null;
+        const normalized = (window.JewelWiseCatalogue && typeof window.JewelWiseCatalogue.toProduct === "function")
+            ? window.JewelWiseCatalogue.toProduct(rawProduct)
+            : rawProduct;
+        if (typeof SAMPLE_PRODUCTS !== "undefined" && Array.isArray(SAMPLE_PRODUCTS) && normalized.id) {
+            const idx = SAMPLE_PRODUCTS.findIndex(item => item && item.id === normalized.id);
+            if (idx === -1) {
+                SAMPLE_PRODUCTS.push(normalized);
+            } else {
+                SAMPLE_PRODUCTS[idx] = normalized;
+            }
+        }
+        return normalized;
+    }
+
+    function renderOutfitRecognitionHtml(data) {
+        const rec = (data && data.recognition) || {};
+        const pct = typeof rec.confidence === "number" ? Math.round(Math.max(0, Math.min(1, rec.confidence)) * 100) : null;
+        const chipList = (items, emptyLabel) => {
+            const list = Array.isArray(items) ? items.filter(Boolean) : [];
+            if (list.length === 0) return `<span class="outfit-chip is-muted">${escapeHtml(emptyLabel || "Not specified")}</span>`;
+            return list.map(item => `<span class="outfit-chip">${escapeHtml(item)}</span>`).join("");
+        };
+        const suggestions = Array.isArray(rec.stylingSuggestions) ? rec.stylingSuggestions.filter(Boolean) : [];
+
+        return `
+            <div class="outfit-recognition-card">
+                <div class="outfit-recog-header">
+                    <div>
+                        <span class="outfit-ai-pill">Gemini Vision Analysis${data && data.model ? ` · ${escapeHtml(data.model)}` : ""}</span>
+                        <h3>${escapeHtml(rec.outfitType || "Analysed Outfit")}</h3>
+                        <p class="outfit-recog-meta">${escapeHtml(rec.overallAesthetic || "")}${rec.formality ? ` · ${escapeHtml(rec.formality)}` : ""}</p>
+                    </div>
+                    ${pct !== null ? `<span class="outfit-confidence-badge">Visual Confidence: ${escapeHtml(pct)}%</span>` : ""}
+                </div>
+
+                ${rec.uncertaintyNote ? `<div class="jw-status-banner is-warning outfit-uncertainty-note">${escapeHtml(rec.uncertaintyNote)}</div>` : ""}
+
+                <dl class="outfit-recog-facts">
+                    <div><dt>Dominant Colours</dt><dd class="outfit-chips-row">${chipList(rec.dominantColors, "Neutral")}</dd></div>
+                    <div><dt>Secondary Tones</dt><dd class="outfit-chips-row">${chipList(rec.secondaryColors, "None noted")}</dd></div>
+                    <div><dt>Pattern &amp; Detailing</dt><dd>${escapeHtml(rec.pattern || "Clean finish")}</dd></div>
+                    <div><dt>Visible Embellishments</dt><dd class="outfit-chips-row">${chipList(rec.visibleEmbellishments, "Minimal / None detected")}</dd></div>
+                    <div><dt>Recommended Metal Tones</dt><dd class="outfit-chips-row">${chipList(rec.recommendedMetalTones, "Versatile")}</dd></div>
+                    <div><dt>Suitable Finishes</dt><dd class="outfit-chips-row">${chipList(rec.suitableFinishes, "Polished")}</dd></div>
+                    <div><dt>Gemstone &amp; Accent Palette</dt><dd class="outfit-chips-row">${chipList(rec.suggestedGemstoneColors, "Clear / Pearl")}</dd></div>
+                    <div><dt>Suggested Occasion</dt><dd>${escapeHtml(rec.suggestedOccasion || rec.formality || "Versatile styling")}</dd></div>
+                </dl>
+
+                ${suggestions.length > 0 ? `
+                    <div class="outfit-styling-notes">
+                        <h4>Styling Notes</h4>
+                        <ul>${suggestions.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ul>
+                    </div>
+                ` : ""}
+            </div>
+        `;
+    }
+
+    function renderOutfitTradeoffsHtml(tradeoffs) {
+        const list = Array.isArray(tradeoffs) ? tradeoffs.filter(Boolean) : [];
+        if (list.length === 0) return "";
+        return `
+            <div class="outfit-tradeoffs-section">
+                <h3>Outfit Styling Trade-Offs</h3>
+                <div class="outfit-tradeoffs-grid">
+                    ${list.map(t => `
+                        <article class="outfit-tradeoff-card">
+                            <span class="outfit-tradeoff-topic">${escapeHtml(t.topic || "Comparison")}</span>
+                            <h4>${escapeHtml(t.winner || "")}</h4>
+                            <p>${escapeHtml(t.summary || "")}</p>
+                        </article>
+                    `).join("")}
+                </div>
+            </div>
+        `;
+    }
+
+    function renderOutfitMatchedCardHtml(item, idx) {
+        const product = normalizeOutfitProduct(item && item.product);
+        if (!product) return "";
+        const media = getProductMediaSpec(product);
+        const simpleMaterial = getSimpleMaterialLabel(product);
+        const stockCount = typeof product.stockQuantity === "number" ? product.stockQuantity : 25;
+        const isOutOfStock = product.available === false || stockCount <= 0;
+        const factors = Array.isArray(item.matchedFactors) ? item.matchedFactors.filter(Boolean) : [];
+        const score = typeof item.matchScore === "number" ? Math.round(item.matchScore) : null;
+
+        return `
+            <article class="product rec-card outfit-matched-card" data-product-id="${escapeHtml(product.id)}">
+                <div class="rec-card-top">
+                    <span class="rank-badge">Match #${escapeHtml(idx + 1)}</span>
+                    <div class="rec-badges">
+                        <span class="tier-badge tier-exact">${escapeHtml(item.matchTier || "Outfit Match")}</span>
+                        ${score !== null ? `<span class="match-score-badge">${escapeHtml(score)}% Fit</span>` : ""}
+                    </div>
+                </div>
+
+                <div class="product-image-wrap ${media.hasImage ? "" : "shop-svg-wrap"} clickable-media" data-action="view-details" data-product-id="${escapeHtml(product.id)}">
+                    ${renderProductMediaInner(product)}
+                </div>
+
+                <div class="card-badges-row">
+                    <span class="product-category-pill">${escapeHtml(product.category)}</span>
+                    ${item.visualPresence ? `<span class="audience-badge">${escapeHtml(item.visualPresence)} Scale</span>` : ""}
+                </div>
+
+                <h3>
+                    <button type="button" class="card-title-btn" data-action="view-details" data-product-id="${escapeHtml(product.id)}">
+                        ${escapeHtml(product.name)}
+                    </button>
+                </h3>
+                <p class="product-price rec-price">${escapeHtml(product.priceFormatted || formatInrCurrency(product.price))}</p>
+                <p class="product-meta-line">${escapeHtml(simpleMaterial)}</p>
+
+                ${item.explanation ? `<p class="outfit-match-explanation">${escapeHtml(item.explanation)}</p>` : ""}
+
+                ${factors.length > 0 ? `
+                    <ul class="outfit-factor-list">
+                        ${factors.map(f => `<li>${escapeHtml(f)}</li>`).join("")}
+                    </ul>
+                ` : ""}
+
+                ${item.tradeoffNote ? `<p class="outfit-item-tradeoff"><strong>Trade-off:</strong> ${escapeHtml(item.tradeoffNote)}</p>` : ""}
+                ${item.materialIntegrityNote ? `<p class="outfit-item-integrity">${escapeHtml(item.materialIntegrityNote)}</p>` : ""}
+
+                <div class="product-card-actions product-card-actions-pair">
+                    <button type="button" class="secondary-button view-details-btn" data-action="view-details" data-product-id="${escapeHtml(product.id)}">
+                        View Details
+                    </button>
+                    <button type="button" class="primary-button add-cart-card-btn" data-action="add-to-cart" data-product-id="${escapeHtml(product.id)}" ${isOutOfStock ? "disabled" : ""}>
+                        ${isOutOfStock ? "Out of Stock" : "Add to Cart"}
+                    </button>
+                </div>
+            </article>
+        `;
+    }
 
     function initOutfitPreview() {
         const cameraInput = document.getElementById("cameraInput");
         const galleryInput = document.getElementById("galleryInput");
+        const dropZone = document.getElementById("outfitDropZone");
+        const previewWrap = document.getElementById("outfitPreviewContainer");
         const previewImage = document.getElementById("previewImage");
+        const fileMetaEl = document.getElementById("outfitFileMeta");
+        const replaceBtn = document.getElementById("replaceOutfitBtn");
+        const removeBtn = document.getElementById("removeOutfitBtn");
         const analyzeButton = document.getElementById("analyzeOutfitBtn");
+        const loadingBox = document.getElementById("outfitLoadingState");
+        const noticeEl = document.getElementById("outfitMatcherNotice");
+        const fallbackCtaEl = document.getElementById("outfitFallbackCta");
+        const fallbackBtn = document.getElementById("useManualFinderFallbackBtn");
+        const resultsEl = document.getElementById("outfitMatcherResults");
+        const recognitionEl = document.getElementById("outfitRecognitionSummary");
+        const tradeoffsEl = document.getElementById("outfitTradeoffsPanel");
+        const recommendationsGridEl = document.getElementById("outfitRecommendationsGrid");
+
+        const budgetInput = document.getElementById("outfitBudget");
+        const categorySelect = document.getElementById("outfitPreferredCategory");
+        const materialSelect = document.getElementById("outfitPreferredMaterial");
+        const occasionSelect = document.getElementById("outfitPreferredOccasion");
 
         if (!previewImage || !analyzeButton || (!cameraInput && !galleryInput)) {
             return;
@@ -1395,63 +1633,71 @@
         }
         analyzeButton.setAttribute("data-outfit-preview-bound", "true");
 
+        let selectedFile = null;
         let currentImageUrl = null;
-        let hasSelectedImage = false;
+        let isAnalyzing = false;
         analyzeButton.disabled = true;
 
-        function getOrCreateOutfitNotice() {
-            let noticeEl = document.getElementById("outfitMatcherNotice");
+        function setOutfitMatcherMessage(message, isWarning, showManualFallback) {
             if (noticeEl) {
-                return noticeEl;
+                if (!message) {
+                    noticeEl.hidden = true;
+                    noticeEl.textContent = "";
+                    noticeEl.className = "sample-disclaimer-banner";
+                } else {
+                    noticeEl.hidden = false;
+                    noticeEl.className = isWarning ? "jw-status-banner is-warning" : "sample-disclaimer-banner";
+                    noticeEl.textContent = message;
+                }
             }
-            const container = analyzeButton.parentElement || previewImage.parentElement;
-            if (!container || typeof document.createElement !== "function" || typeof container.appendChild !== "function") {
-                return null;
+            if (fallbackCtaEl) {
+                fallbackCtaEl.hidden = !showManualFallback;
             }
-            noticeEl = document.createElement("div");
-            noticeEl.id = "outfitMatcherNotice";
-            noticeEl.className = "sample-disclaimer-banner";
-            noticeEl.setAttribute("role", "status");
-            noticeEl.setAttribute("aria-live", "polite");
-            noticeEl.hidden = true;
-            container.appendChild(noticeEl);
-            return noticeEl;
         }
 
-        function setOutfitMatcherMessage(message, isWarning) {
-            const noticeEl = getOrCreateOutfitNotice();
-            if (!noticeEl) return;
-            if (!message) {
-                noticeEl.hidden = true;
-                noticeEl.textContent = "";
-                noticeEl.className = "sample-disclaimer-banner";
-                return;
-            }
-            noticeEl.hidden = false;
-            noticeEl.className = isWarning
-                ? "jw-status-banner is-warning"
-                : "sample-disclaimer-banner";
-            noticeEl.textContent = message;
+        function clearResultsDisplay() {
+            if (resultsEl) resultsEl.hidden = true;
+            if (recognitionEl) recognitionEl.innerHTML = "";
+            if (tradeoffsEl) tradeoffsEl.innerHTML = "";
+            if (recommendationsGridEl) recommendationsGridEl.innerHTML = "";
         }
 
-        function clearOutfitPreviewState() {
-            hasSelectedImage = false;
+        function clearOutfitSelection(keepNotice) {
+            selectedFile = null;
+            if (currentImageUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+                URL.revokeObjectURL(currentImageUrl);
+            }
+            currentImageUrl = null;
+            previewImage.removeAttribute("src");
+            if (previewImage.style) previewImage.style.display = "none";
+            if (previewWrap) previewWrap.hidden = true;
+            if (fileMetaEl) fileMetaEl.textContent = "";
+            if (cameraInput) cameraInput.value = "";
+            if (galleryInput) galleryInput.value = "";
             analyzeButton.disabled = true;
+            clearResultsDisplay();
+            if (!keepNotice) {
+                setOutfitMatcherMessage("", false, false);
+            }
         }
 
-        function showOutfitPreview(file) {
+        function setLoadingState(loading) {
+            isAnalyzing = loading;
+            analyzeButton.disabled = loading || !selectedFile;
+            analyzeButton.textContent = loading ? "Analysing Outfit..." : "Analyse My Outfit";
+            if (loadingBox) loadingBox.hidden = !loading;
+        }
+
+        function selectOutfitFile(file) {
             if (!file) {
-                if (!hasSelectedImage) {
-                    clearOutfitPreviewState();
-                }
+                if (!selectedFile) clearOutfitSelection(false);
                 return;
             }
 
-            if (!file.type || !file.type.startsWith("image/")) {
-                if (!hasSelectedImage) {
-                    clearOutfitPreviewState();
-                }
-                setOutfitMatcherMessage("Please choose a valid image file to preview your outfit.", true);
+            const check = validateOutfitImageFile(file);
+            if (!check.valid) {
+                if (!selectedFile) clearOutfitSelection(true);
+                setOutfitMatcherMessage(check.message, true, false);
                 return;
             }
 
@@ -1464,44 +1710,211 @@
                 : "";
 
             if (!currentImageUrl) {
-                clearOutfitPreviewState();
-                setOutfitMatcherMessage("Unable to preview the selected image in this browser.", true);
+                clearOutfitSelection(true);
+                setOutfitMatcherMessage("Unable to preview the selected image in this browser.", true, false);
                 return;
             }
 
-            hasSelectedImage = true;
+            selectedFile = file;
             previewImage.src = currentImageUrl;
-            previewImage.style.display = "block";
-            analyzeButton.disabled = false;
-            setOutfitMatcherMessage("");
+            if (previewImage.style) previewImage.style.display = "block";
+            if (previewWrap) previewWrap.hidden = false;
+            if (fileMetaEl) {
+                const sizeKb = Math.max(1, Math.round((file.size || 0) / 1024));
+                const displaySize = sizeKb >= 1024 ? `${(sizeKb / 1024).toFixed(2)} MB` : `${sizeKb} KB`;
+                fileMetaEl.textContent = `${file.name || "outfit-photo"} (${displaySize}) — ready for in-memory AI analysis`;
+            }
+            analyzeButton.disabled = isAnalyzing;
+            clearResultsDisplay();
+            setOutfitMatcherMessage("", false, false);
         }
 
         if (cameraInput) {
             cameraInput.addEventListener("change", function () {
-                const file = this.files && this.files[0];
-                showOutfitPreview(file);
+                selectOutfitFile(this.files && this.files[0]);
             });
         }
 
         if (galleryInput) {
             galleryInput.addEventListener("change", function () {
-                const file = this.files && this.files[0];
-                showOutfitPreview(file);
+                selectOutfitFile(this.files && this.files[0]);
             });
         }
 
-        analyzeButton.addEventListener("click", function () {
-            const hasPreviewSrc = Boolean(previewImage.src || (typeof previewImage.getAttribute === "function" && previewImage.getAttribute("src")));
-            if (!hasSelectedImage || !currentImageUrl || !hasPreviewSrc) {
-                clearOutfitPreviewState();
-                setOutfitMatcherMessage("Please capture or upload an outfit photo first to preview it.", true);
+        if (replaceBtn && galleryInput && typeof galleryInput.click === "function") {
+            replaceBtn.addEventListener("click", function () {
+                galleryInput.click();
+            });
+        }
+
+        if (removeBtn) {
+            removeBtn.addEventListener("click", function () {
+                clearOutfitSelection(false);
+            });
+        }
+
+        if (dropZone) {
+            ["dragenter", "dragover"].forEach(ev => {
+                dropZone.addEventListener(ev, function (event) {
+                    event.preventDefault();
+                    if (dropZone.classList) dropZone.classList.add("is-dragover");
+                });
+            });
+            ["dragleave", "drop"].forEach(ev => {
+                dropZone.addEventListener(ev, function (event) {
+                    event.preventDefault();
+                    if (dropZone.classList) dropZone.classList.remove("is-dragover");
+                });
+            });
+            dropZone.addEventListener("drop", function (event) {
+                const dt = event.dataTransfer;
+                const file = dt && dt.files && dt.files[0];
+                if (file) selectOutfitFile(file);
+            });
+        }
+
+        if (fallbackBtn) {
+            fallbackBtn.addEventListener("click", function () {
+                const manualForm = document.getElementById("recommendationForm");
+                if (!manualForm) return;
+                const manualBudget = document.getElementById("budget");
+                const manualCategory = document.getElementById("category");
+                const manualMaterial = document.getElementById("material");
+                const manualType = document.getElementById("type");
+
+                if (manualBudget && budgetInput && budgetInput.value.trim()) {
+                    manualBudget.value = budgetInput.value.trim();
+                }
+                if (manualCategory && categorySelect) {
+                    const catMap = {
+                        any: "any", Rings: "ring", Bands: "band", Necklaces: "necklace",
+                        Earrings: "earring", Bracelets: "bracelet", Chains: "chain", Pendants: "pendant"
+                    };
+                    manualCategory.value = catMap[categorySelect.value] || "any";
+                }
+                if (manualMaterial && materialSelect) {
+                    const matMap = {
+                        any: "any", Gold: "gold", Silver: "silver", Platinum: "platinum",
+                        Pearl: "pearl", "Diamond/Stones": "diamond-stones"
+                    };
+                    manualMaterial.value = matMap[materialSelect.value] || "any";
+                }
+                if (manualType && occasionSelect) {
+                    const typeMap = {
+                        any: "any", "Daily Wear": "daily", "Professional/Work": "work",
+                        "Traditional/Festive": "traditional-festive", Partywear: "partywear"
+                    };
+                    manualType.value = typeMap[occasionSelect.value] || "any";
+                }
+                if (typeof manualForm.scrollIntoView === "function") {
+                    manualForm.scrollIntoView({ behavior: "smooth", block: "start" });
+                }
+            });
+        }
+
+        analyzeButton.addEventListener("click", async function () {
+            if (isAnalyzing) return;
+
+            const fileCheck = validateOutfitImageFile(selectedFile);
+            if (!fileCheck.valid) {
+                if (!selectedFile) clearOutfitSelection(true);
+                setOutfitMatcherMessage(fileCheck.message, true, false);
                 return;
             }
 
-            setOutfitMatcherMessage(
-                "Outfit image preview is available above, but automated AI outfit recognition is not currently implemented. Please use the Preference Finder above to select your outfit style, budget, category, material, and occasion to receive jewellery recommendations.",
-                false
-            );
+            const rawBudget = budgetInput ? budgetInput.value.trim() : "";
+            if (rawBudget) {
+                const parsedBudget = Number(rawBudget);
+                if (!Number.isFinite(parsedBudget) || parsedBudget <= 0) {
+                    setOutfitMatcherMessage("Optional maximum budget must be a positive INR amount.", true, false);
+                    return;
+                }
+            }
+
+            const formData = new FormData();
+            formData.append("image", selectedFile);
+            if (rawBudget) formData.append("budget", rawBudget);
+            if (categorySelect && categorySelect.value && categorySelect.value !== "any") {
+                formData.append("preferredCategory", categorySelect.value);
+            }
+            if (materialSelect && materialSelect.value && materialSelect.value !== "any") {
+                formData.append("preferredMaterial", materialSelect.value);
+            }
+            if (occasionSelect && occasionSelect.value && occasionSelect.value !== "any") {
+                formData.append("preferredOccasion", occasionSelect.value);
+            }
+
+            clearResultsDisplay();
+            setOutfitMatcherMessage("", false, false);
+            setLoadingState(true);
+
+            try {
+                const response = await fetch(`${getApiBase()}/outfit-matcher/analyze`, {
+                    method: "POST",
+                    credentials: "include",
+                    body: formData
+                });
+
+                if (!response.ok) {
+                    let body = null;
+                    try {
+                        body = await response.json();
+                    } catch (_parseErr) {
+                        body = null;
+                    }
+                    const msg = (body && body.message)
+                        ? body.message
+                        : `Outfit analysis failed (HTTP ${response.status}).`;
+                    const canFallback = Boolean(body && body.fallbackAvailable) || response.status >= 500;
+                    setOutfitMatcherMessage(msg, true, canFallback);
+                    return;
+                }
+
+                const data = await response.json();
+                if (!data || !data.recognition) {
+                    setOutfitMatcherMessage("Received an incomplete outfit analysis response. Please try again or use the manual finder.", true, true);
+                    return;
+                }
+
+                if (recognitionEl) {
+                    recognitionEl.innerHTML = renderOutfitRecognitionHtml(data);
+                }
+                if (tradeoffsEl) {
+                    tradeoffsEl.innerHTML = renderOutfitTradeoffsHtml(data.tradeoffComparisons);
+                }
+                if (recommendationsGridEl) {
+                    const items = Array.isArray(data.recommendations) ? data.recommendations : [];
+                    if (data.matchesFound && items.length > 0) {
+                        recommendationsGridEl.innerHTML = `
+                            <div class="outfit-matches-header">
+                                <h3>Matched In-Stock Jewellery (${escapeHtml(items.length)} of ${escapeHtml(data.eligibleInStockCount || data.totalCatalogueEvaluated || items.length)} in-stock pieces evaluated)</h3>
+                            </div>
+                            <div class="recommendation-grid outfit-recommendation-grid">
+                                ${items.map((item, idx) => renderOutfitMatchedCardHtml(item, idx)).join("")}
+                            </div>
+                        `;
+                    } else {
+                        recommendationsGridEl.innerHTML = `
+                            <div class="empty-search-state outfit-no-match-box">
+                                <h3>No Exact In-Stock Matches Within Strict Filters</h3>
+                                <p>${escapeHtml(data.noMatchMessage || "No in-stock catalogue pieces matched all active constraints for this outfit. Try widening your budget or switching category/material to Any.")}</p>
+                            </div>
+                        `;
+                        if (fallbackCtaEl) fallbackCtaEl.hidden = false;
+                    }
+                }
+                if (resultsEl) {
+                    resultsEl.hidden = false;
+                }
+            } catch (error) {
+                const friendly = toFriendlyApiError(
+                    error,
+                    "Unable to reach the JewelWise AI Outfit Matcher service. You can continue immediately using the Manual Preference Finder above."
+                );
+                setOutfitMatcherMessage(friendly, true, true);
+            } finally {
+                setLoadingState(false);
+            }
         });
     }
 
@@ -1530,10 +1943,7 @@
         const busyProductIds = new Set();
 
         function toFriendlyCartError(error, fallbackMessage) {
-            return toFriendlyApiError(
-                error,
-                fallbackMessage || "Unable to connect to the JewelWise backend. Please ensure MySQL and Spring Boot (http://localhost:8080) are running, then try again."
-            );
+            return toFriendlyApiError(error, fallbackMessage);
         }
 
         function setCartFeedback(type, message) {
@@ -1789,10 +2199,7 @@
                 const cart = await fetchCartApi();
                 renderCartState(cart);
             } catch (error) {
-                const msg = toFriendlyCartError(
-                    error,
-                    "Unable to connect to the JewelWise backend. Please ensure MySQL and Spring Boot (http://localhost:8080) are running, then retry."
-                );
+                const msg = toFriendlyCartError(error);
                 setCartFeedback("error", msg);
                 resetSummaryForUnavailableState();
                 itemsEl.innerHTML = `
@@ -2516,7 +2923,9 @@
             } catch (error) {
                 const msg = toFriendlyApiError(
                     error,
-                    "Unable to load your cart from the backend. Please start MySQL and Spring Boot (http://localhost:8080) and retry."
+                    /localhost|127\.0\.0\.1/i.test(String(getApiBase() || ""))
+                        ? "Unable to load your cart from the backend. Please start MySQL and Spring Boot (http://localhost:8080) and retry."
+                        : "Unable to load your cart from the JewelWise service right now. Please retry."
                 );
                 setStatusBanner("error", msg);
                 resetSummaryForUnavailableState(msg);
@@ -2858,7 +3267,7 @@
     function sanitizeChatImageUrl(rawUrl) {
         const resolved = resolveProductImageUrl(rawUrl);
         if (!resolved) return "";
-        if (/^(?:assets\/products\/[A-Za-z0-9._-]+|\/api\/products\/images\/[A-Za-z0-9._-]+|https?:\/\/\S+)$/i.test(resolved)) {
+        if (/^(?:assets\/products\/[A-Za-z0-9._-]+|(?:https?:\/\/[^\s/]+)?\/api\/products\/images\/[A-Za-z0-9._-]+(?:\?[^\s]*)?|https?:\/\/\S+)$/i.test(resolved)) {
             return resolved;
         }
         return "";
@@ -3388,7 +3797,9 @@
                 lastFailedMessage = text;
                 const msg = toFriendlyApiError(
                     error,
-                    "Unable to reach JewelWise AI. Please ensure Spring Boot (http://localhost:8080) is running and retry."
+                    /localhost|127\.0\.0\.1/i.test(String(getApiBase() || ""))
+                        ? "Unable to reach JewelWise AI. Please ensure Spring Boot (http://localhost:8080) is running and retry."
+                        : "Unable to reach JewelWise AI right now. Please try again in a moment."
                 );
                 setChatError(msg);
             } finally {
@@ -3480,6 +3891,10 @@
             const auth = await res.json();
             if (!auth || !auth.authenticated || !auth.user) {
                 accountLink.textContent = "Sign In";
+                const existingAdminLink = document.getElementById("navAdminLink");
+                if (existingAdminLink && existingAdminLink.parentNode) {
+                    existingAdminLink.parentNode.removeChild(existingAdminLink);
+                }
                 return;
             }
             const firstName = String(auth.user.fullName || "Account").trim().split(/\s+/)[0];
@@ -3487,12 +3902,17 @@
 
             if (String(auth.user.role || "").toUpperCase() === "ADMIN" && !document.getElementById("navAdminLink")) {
                 const navEl = document.querySelector(".navbar nav");
-                if (navEl) {
+                if (navEl && typeof document.createElement === "function") {
                     const adminAnchor = document.createElement("a");
                     adminAnchor.id = "navAdminLink";
                     adminAnchor.href = "admin.html";
                     adminAnchor.textContent = "Admin";
                     navEl.appendChild(adminAnchor);
+                }
+            } else if (String(auth.user.role || "").toUpperCase() !== "ADMIN") {
+                const existingAdminLink = document.getElementById("navAdminLink");
+                if (existingAdminLink && existingAdminLink.parentNode) {
+                    existingAdminLink.parentNode.removeChild(existingAdminLink);
                 }
             }
 
